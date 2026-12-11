@@ -1,184 +1,205 @@
 <form class="{{cssClass}} sw25-character-sheet sw25-official-sheet sw25-theme-{{sheetStyle}}" autocomplete="off">
   <nav class="sheet-tabs official-tabs" data-group="primary-tabs">
-    <button type="button" class="tab-button active" data-tab="overview">{{localize "SW25.Sheet.PageOne"}}</button>
-    <button type="button" class="tab-button" data-tab="combat">{{localize "SW25.Sheet.PageTwo"}}</button>
-    {{#each classTabs as |classTab|}}<button type="button" class="tab-button" data-tab="{{classTab.id}}">{{classTab.label}}</button>{{/each}}
-    <span class="sheet-appearance-control"><label for="sw25-sheet-style-{{actor.id}}">{{localize "SW25.Sheet.Style"}}</label><select id="sw25-sheet-style-{{actor.id}}" data-action="set-sheet-style"><option value="paper" {{#if isPaperStyle}}selected{{/if}}>{{localize "SW25.Sheet.StylePaper"}}</option><option value="adventurer" {{#if isAdventurerStyle}}selected{{/if}}>{{localize "SW25.Sheet.StyleAdventurer"}}</option></select></span>
-    <span class="rest-controls"><button type="button" data-action="rest" data-hours="3" title="{{localize "SW25.Sheet.Rest3HourTooltip"}}"><i class="fas fa-bed"></i> {{localize "SW25.Sheet.Rest3Hour"}}</button><button type="button" data-action="rest" data-hours="6" title="{{localize "SW25.Sheet.Rest6HourTooltip"}}"><i class="fas fa-bed"></i> {{localize "SW25.Sheet.Rest6Hour"}}</button></span>
+    <div class="official-tab-buttons">
+      <button type="button" class="tab-button active" data-tab="overview">{{localize "SW25.Sheet.TabOverview"}}</button>
+      <button type="button" class="tab-button" data-tab="skills">{{localize "SW25.Sheet.TabSkills"}}</button>
+      <button type="button" class="tab-button" data-tab="combat">{{localize "SW25.Sheet.TabCombat"}}</button>
+      <button type="button" class="tab-button" data-tab="inventory">{{localize "SW25.Sheet.TabInventory"}}</button>
+      <button type="button" class="tab-button" data-tab="biography">{{localize "SW25.Sheet.TabBiography"}}</button>
+      {{#each classTabs as |classTab|}}<button type="button" class="tab-button" data-tab="{{classTab.id}}">{{classTab.label}}</button>{{/each}}
+    </div>
+    <div class="official-tab-tools">
+      <span class="sheet-appearance-control"><label for="sw25-sheet-style-{{actor.id}}">{{localize "SW25.Sheet.Style"}}</label><select id="sw25-sheet-style-{{actor.id}}" data-action="set-sheet-style"><option value="paper" {{#if isPaperStyle}}selected{{/if}}>{{localize "SW25.Sheet.StylePaper"}}</option><option value="adventurer" {{#if isAdventurerStyle}}selected{{/if}}>{{localize "SW25.Sheet.StyleAdventurer"}}</option></select></span>
+      <span class="rest-controls"><button type="button" data-action="rest" data-hours="3" title="{{localize "SW25.Sheet.Rest3HourTooltip"}}"><i class="fas fa-bed"></i> {{localize "SW25.Sheet.Rest3Hour"}}</button><button type="button" data-action="rest" data-hours="6" title="{{localize "SW25.Sheet.Rest6HourTooltip"}}"><i class="fas fa-bed"></i> {{localize "SW25.Sheet.Rest6Hour"}}</button></span>
+    </div>
   </nav>
 
   <section class="tab-content official-tab-content">
     <div class="sheet-tab active" data-tab-panel="overview">
-      <div class="official-page official-page-one">
-        <section class="paper-panel class-box">
-          <h2>{{localize "SW25.Class.Title"}} <button type="button" class="panel-add" data-action="add-class"><i class="fas fa-plus"></i></button></h2>
-          <div class="class-table-head"><span>{{localize "SW25.Class.ClassName"}}</span><span>{{localize "SW25.Class.Cost"}}</span><span>{{localize "SW25.Class.Type"}}</span><span>{{localize "SW25.Class.Level"}}</span><span title="{{localize "SW25.Common.Delete"}}"><i class="fas fa-trash"></i></span></div>
-          <div class="paper-list class-paper-list">
-            {{#each classes as |item|}}
-            <div class="paper-row class-row" data-item-id="{{item.id}}">
-              <button type="button" class="paper-link" data-action="edit-item">{{#if item.sheetDisplayName}}{{item.sheetDisplayName}}{{else}}{{item.name}}{{/if}}</button>
-              <span>{{item.system.category}}</span><span>{{item.displayClassTypeLabel}}</span>
-              <input type="number" data-action="edit-class-level" value="{{item.system.level}}" min="0" title="{{localize "SW25.Class.Level"}}">
-              <button type="button" class="row-delete class-delete" data-action="delete-class" title="{{localize "SW25.Class.DeleteClass"}}"><i class="fas fa-trash"></i></button>
+      <div class="official-page official-page-overview">
+        <div class="overview-left-column">
+          <section class="portrait-column">
+            <div class="logo-box"><img class="official-logo" src="systems/sword-world-25/assets/sword-world-logo.png" alt="{{localize "SW25.Common.LogoAlt"}}"></div>
+            <div class="portrait-frame">
+              <label class="portrait-source-switch" title="{{localize "SW25.Portrait.SourceTooltip"}}"><span>{{localize "SW25.Portrait.Portrait"}}</span><input type="checkbox" data-action="toggle-portrait-source" {{checked usingTokenImage}}><span class="portrait-source-slider" aria-hidden="true"></span><span>{{localize "SW25.Portrait.Token"}}</span></label>
+              <img class="profile-img" src="{{profileImage}}" data-edit="{{profileImagePath}}" title="{{localize "SW25.Portrait.EditImageTitle" label=profileImageLabel name=actor.name}}" alt="{{localize "SW25.Portrait.ImageAlt" label=profileImageLabel}}">
             </div>
-            {{else}}<p class="paper-empty">{{localize "SW25.Class.Empty"}}</p>{{/each}}
-          </div>
-          <div class="paper-subbox xp-strip">
-            <label>{{localize "SW25.Class.ExperiencePoints"}}<input type="number" name="system.xp.total" value="{{system.xp.total}}"></label>
-            <label>{{localize "SW25.Class.AutomaticFailures"}}<input type="number" name="system.automaticFailureCount" value="{{automaticFailureCount}}" min="0" data-action="edit-automatic-failures"></label>
-            <span>{{localize "SW25.Class.SpentXP" value=calculated.spentXP}}</span><span>{{localize "SW25.Class.RemainingXP" value=calculated.remainingXP}}</span>
-          </div>
-          <div class="automatic-feats"><span class="adventurer-label">{{localize "SW25.Class.AdventurerLevel"}}</span><strong class="adventurer-orb" title="{{localize "SW25.Class.AdventurerLevel"}}">{{calculated.adventurerLevel}}</strong></div>
-        </section>
+            <div class="name-plaque"><input type="text" name="name" value="{{actor.name}}" placeholder="{{localize "SW25.Portrait.CharacterNamePlaceholder"}}"></div>
+          </section>
 
-        <section class="portrait-column">
-          <div class="logo-box"><img class="official-logo" src="systems/sword-world-25/assets/sword-world-logo.png" alt="{{localize "SW25.Common.LogoAlt"}}"></div>
-          <div class="portrait-frame">
-            <label class="portrait-source-switch" title="{{localize "SW25.Portrait.SourceTooltip"}}"><span>{{localize "SW25.Portrait.Portrait"}}</span><input type="checkbox" data-action="toggle-portrait-source" {{checked usingTokenImage}}><span class="portrait-source-slider" aria-hidden="true"></span><span>{{localize "SW25.Portrait.Token"}}</span></label>
-            <img class="profile-img" src="{{profileImage}}" data-edit="{{profileImagePath}}" title="{{localize "SW25.Portrait.EditImageTitle" label=profileImageLabel name=actor.name}}" alt="{{localize "SW25.Portrait.ImageAlt" label=profileImageLabel}}">
-          </div>
-          <div class="name-plaque"><input type="text" name="name" value="{{actor.name}}" placeholder="{{localize "SW25.Portrait.CharacterNamePlaceholder"}}"></div>
-        </section>
+          <div class="overview-resources-grid">
+            <section class="paper-panel hp-box">
+              <button type="button" class="death-check-button" data-action="roll-death-check" title="{{localize "SW25.Combat.RollDeathCheck"}}" aria-label="{{localize "SW25.Combat.RollDeathCheck"}}"><i class="fas fa-skull-crossbones"></i></button>
+              <div class="resource-heart">
+                <div class="resource-heart-inner">
+                  <div class="resource-title">{{localize "SW25.Combat.HP"}}</div>
+                  <div class="resource-subtitle">{{localize "SW25.Combat.HitPointsSubtitle"}}</div>
+                  <div class="resource-value-line">
+                    <input class="resource-current" type="number" name="system.hp.value" value="{{system.hp.value}}" aria-label="{{localize "SW25.Combat.CurrentHP"}}">
+                    <span class="resource-divider">/</span>
+                    <input class="resource-max" type="number" name="system.hp.max" value="{{calculated.hpMax}}" aria-label="{{localize "SW25.Combat.MaximumHP"}}" readonly>
+                  </div>
+                  <div class="resource-max-caption">{{localize "SW25.Combat.MaxHP"}}</div>
+                </div>
+              </div>
+              <small>{{localize "SW25.Combat.HPFormulaHint"}}</small>
+            </section>
 
-        <section class="paper-panel biography-box">
-          <h2>{{localize "SW25.Biography.Title"}}</h2>
-          <div class="bio-triple">
-            <label class="race-field"><span>{{localize "SW25.Biography.Race"}}</span><span class="inline-edit"><input type="text" data-action="edit-race-name" value="{{race.name}}" placeholder="{{localize "SW25.Biography.RacePlaceholder"}}"><button type="button" class="mini-plus" data-action="import-race" title="{{localize "SW25.Biography.ImportRaceTooltip"}}"><i class="fas fa-file-import"></i></button></span></label>
-            <label><span>{{localize "SW25.Biography.Age"}}</span><input type="text" name="system.biography.age" value="{{system.biography.age}}"></label>
-            <label><span>{{localize "SW25.Biography.Gender"}}</span><input type="text" name="system.biography.gender" value="{{system.biography.gender}}"></label>
+            <section class="paper-panel mp-box">
+              <div class="mp-crystal">
+                <div class="mp-crystal-inner">
+                  <div class="resource-title">{{localize "SW25.Combat.MP"}}</div>
+                  <div class="resource-subtitle">{{localize "SW25.Combat.ManaPointsSubtitle"}}</div>
+                  <div class="resource-value-line">
+                    <input class="resource-current" type="number" name="system.mp.value" value="{{system.mp.value}}" aria-label="{{localize "SW25.Combat.CurrentMP"}}">
+                    <span class="resource-divider">/</span>
+                    <input class="resource-max" type="number" value="{{calculated.mpMax}}" disabled aria-label="{{localize "SW25.Combat.MaximumMP"}}">
+                  </div>
+                  <div class="resource-max-caption">{{localize "SW25.Combat.MaxMP"}}</div>
+                </div>
+              </div>
+            </section>
           </div>
-          <label><span>{{localize "SW25.Biography.ReputationPoints"}}</span><input type="number" name="system.biography.reputation" value="{{system.biography.reputation}}"></label>
-          <label><span>{{localize "SW25.Biography.Rank"}}</span><input type="text" name="system.biography.rank" value="{{system.biography.rank}}"></label>
-          <div class="bio-double">
-            <label><span>{{localize "SW25.Biography.SwordShards"}}</span><input type="number" name="system.biography.swordShards" value="{{system.biography.swordShards}}"></label>
-            <div class="soulscar-mini"><span>{{localize "SW25.Biography.Soulscars"}}</span><div>{{#each soulscarCircles as |circle|}}<button type="button" class="soulscar-circle {{#if circle.active}}active{{/if}}" data-action="set-soulscars" data-value="{{circle.value}}"></button>{{/each}}</div></div>
-          </div>
-          <label class="background-line"><span>{{localize "SW25.Biography.Background"}}</span><input type="text" name="system.background.name" data-direct-path="system.background.name" value="{{system.background.name}}"></label>
-          <textarea name="system.biography.notes" placeholder="{{localize "SW25.Biography.NotesPlaceholder"}}">{{system.biography.notes}}</textarea>
-        </section>
 
+          <section class="paper-panel overview-resistances-box">
+            <div class="resistance-strip overview-resistance-strip">
+              <button type="button" data-action="roll-check" data-check="fortitude"><span>{{localize "SW25.Defense.Fortitude"}}</span><strong>{{calculated.fortitude}}</strong></button>
+              <button type="button" data-action="roll-check" data-check="willpower"><span>{{localize "SW25.Defense.Willpower"}}</span><strong>{{calculated.willpower}}</strong></button>
+              <button type="button" data-action="roll-check" data-check="evasion"><span>{{localize "SW25.Defense.Evasion"}}</span><strong>{{calculated.evasion}}</strong></button>
+            </div>
+          </section>
+        </div>
+
+        <div class="overview-right-column">
+          <section class="paper-panel class-box">
+            <h2>{{localize "SW25.Class.Title"}} <button type="button" class="panel-add" data-action="add-class"><i class="fas fa-plus"></i></button></h2>
+            <div class="class-table-head"><span>{{localize "SW25.Class.ClassName"}}</span><span>{{localize "SW25.Class.Cost"}}</span><span>{{localize "SW25.Class.Type"}}</span><span>{{localize "SW25.Class.Level"}}</span><span title="{{localize "SW25.Common.Delete"}}"><i class="fas fa-trash"></i></span></div>
+            <div class="paper-list class-paper-list">
+              {{#each classes as |item|}}
+              <div class="paper-row class-row" data-item-id="{{item.id}}">
+                <button type="button" class="paper-link" data-action="edit-item">{{#if item.sheetDisplayName}}{{item.sheetDisplayName}}{{else}}{{item.name}}{{/if}}</button>
+                <span>{{item.system.category}}</span><span>{{item.displayClassTypeLabel}}</span>
+                <input type="number" data-action="edit-class-level" value="{{item.system.level}}" min="0" title="{{localize "SW25.Class.Level"}}">
+                <button type="button" class="row-delete class-delete" data-action="delete-class" title="{{localize "SW25.Class.DeleteClass"}}"><i class="fas fa-trash"></i></button>
+              </div>
+              {{else}}<p class="paper-empty">{{localize "SW25.Class.Empty"}}</p>{{/each}}
+            </div>
+            <div class="paper-subbox xp-strip">
+              <label>{{localize "SW25.Class.ExperiencePoints"}}<input type="number" name="system.xp.total" value="{{system.xp.total}}"></label>
+              <label>{{localize "SW25.Class.AutomaticFailures"}}<input type="number" name="system.automaticFailureCount" value="{{automaticFailureCount}}" min="0" data-action="edit-automatic-failures"></label>
+              <span>{{localize "SW25.Class.SpentXP" value=calculated.spentXP}}</span><span>{{localize "SW25.Class.RemainingXP" value=calculated.remainingXP}}</span>
+            </div>
+            <div class="automatic-feats"><span class="adventurer-label">{{localize "SW25.Class.AdventurerLevel"}}</span><strong class="adventurer-orb" title="{{localize "SW25.Class.AdventurerLevel"}}">{{calculated.adventurerLevel}}</strong></div>
+          </section>
+
+          <section class="paper-panel ability-score-box">
+            <h2>{{localize "SW25.Abilities.Title"}}</h2>
+            <div class="ability-groups">
+              {{#each officialAbilities as |group|}}
+              <div class="ability-group">
+                <div class="base-diamond"><span>{{group.group}}</span><input type="number" name="system.abilityBases.{{group.baseKey}}" data-direct-path="system.abilityBases.{{group.baseKey}}" value="{{group.base}}"></div>
+                <div class="ability-pair-official">
+                  {{#each group.abilities as |ability|}}
+                  <div class="ability-tower">
+                    <label class="adjust-diamond"><span>{{localize "SW25.Abilities.Adjust"}}</span><input type="number" name="system.abilityAdjustments.{{ability.key}}.correction" value="{{ability.correction}}"></label>
+                    <label class="growth-box"><span>{{localize "SW25.Abilities.Growth"}}</span><input type="number" name="system.abilityAdjustments.{{ability.key}}.growth" value="{{ability.growth}}"></label>
+                    <label class="temporary-box"><span>{{localize "SW25.Abilities.Temp"}}</span><input type="number" name="system.abilityAdjustments.{{ability.key}}.temporary" value="{{ability.temporary}}"></label>
+                    <div class="score-octagon"><span>{{ability.name}}</span><strong>{{ability.score}}</strong></div>
+                    <div class="bonus-orb"><span>{{localize "SW25.Abilities.Bonus"}}</span><strong>{{ability.bonus}}</strong></div>
+                  </div>
+                  {{/each}}
+                </div>
+              </div>
+              {{/each}}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-tab" data-tab-panel="skills">
+      <div class="official-page official-page-skills">
         <section class="paper-panel skills-box">
           <h2>{{localize "SW25.Skills.Title"}}</h2>
-          <div class="skill-head"><span>{{localize "SW25.Skills.SkillName"}}</span><span>{{localize "SW25.Skills.Time"}}</span><span>{{localize "SW25.Skills.Class"}}</span><span>{{localize "SW25.Skills.Level"}}</span><span>{{localize "SW25.Skills.Mod"}}</span></div>
           <div class="official-skill-groups">
-            <h3>{{localize "SW25.Abilities.Names.Dexterity"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.dexterity}}</small></h3>
-            {{#each skillsByAbility.dexterity as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
-            <h3>{{localize "SW25.Abilities.Names.Agility"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.agility}}</small></h3>
-            {{#each skillsByAbility.agility as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
-            <h3>{{localize "SW25.Abilities.Names.Strength"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.strength}}</small></h3>
-            {{#each skillsByAbility.strength as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
-            <h3>{{localize "SW25.Abilities.Names.Intelligence"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.intelligence}}</small></h3>
-            {{#each skillsByAbility.intelligence as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
-            <h3>{{localize "SW25.Abilities.Names.Spirit"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.spirit}}</small></h3>
-            {{#each skillsByAbility.spirit as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
-          </div>
-          <small class="skill-footnote">{{localize "SW25.Skills.RangerFootnote"}}</small>
-        </section>
-
-        <section class="paper-panel ability-score-box">
-          <h2>{{localize "SW25.Abilities.Title"}}</h2>
-          <div class="ability-groups">
-            {{#each officialAbilities as |group|}}
-            <div class="ability-group">
-              <div class="base-diamond"><span>{{group.group}}</span><input type="number" name="system.abilityBases.{{group.baseKey}}" data-direct-path="system.abilityBases.{{group.baseKey}}" value="{{group.base}}"></div>
-              <div class="ability-pair-official">
-                {{#each group.abilities as |ability|}}
-                <div class="ability-tower">
-                  <label class="adjust-diamond"><span>{{localize "SW25.Abilities.Adjust"}}</span><input type="number" name="system.abilityAdjustments.{{ability.key}}.correction" value="{{ability.correction}}"></label>
-                  <label class="growth-box"><span>{{localize "SW25.Abilities.Growth"}}</span><input type="number" name="system.abilityAdjustments.{{ability.key}}.growth" value="{{ability.growth}}"></label>
-                  <label class="temporary-box"><span>{{localize "SW25.Abilities.Temp"}}</span><input type="number" name="system.abilityAdjustments.{{ability.key}}.temporary" value="{{ability.temporary}}"></label>
-                  <div class="score-octagon"><span>{{ability.name}}</span><strong>{{ability.score}}</strong></div>
-                  <div class="bonus-orb"><span>{{localize "SW25.Abilities.Bonus"}}</span><strong>{{ability.bonus}}</strong></div>
-                </div>
-                {{/each}}
-              </div>
+            <div class="skill-column skill-column-left">
+              <div class="skill-head"><span>{{localize "SW25.Skills.SkillName"}}</span><span>{{localize "SW25.Skills.Time"}}</span><span>{{localize "SW25.Skills.Class"}}</span><span>{{localize "SW25.Skills.Level"}}</span><span>{{localize "SW25.Skills.Mod"}}</span></div>
+              <h3>{{localize "SW25.Abilities.Names.Dexterity"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.dexterity}}</small></h3>
+              {{#each skillsByAbility.dexterity as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
+              <h3>{{localize "SW25.Abilities.Names.Agility"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.agility}}</small></h3>
+              {{#each skillsByAbility.agility as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
+              <h3>{{localize "SW25.Abilities.Names.Strength"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.strength}}</small></h3>
+              {{#each skillsByAbility.strength as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
             </div>
-            {{/each}}
+
+            <div class="skill-column skill-column-right">
+              <div class="skill-head"><span>{{localize "SW25.Skills.SkillName"}}</span><span>{{localize "SW25.Skills.Time"}}</span><span>{{localize "SW25.Skills.Class"}}</span><span>{{localize "SW25.Skills.Level"}}</span><span>{{localize "SW25.Skills.Mod"}}</span></div>
+              <h3>{{localize "SW25.Abilities.Names.Intelligence"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.intelligence}}</small></h3>
+              {{#each skillsByAbility.intelligence as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
+              <h3>{{localize "SW25.Abilities.Names.Spirit"}} <small>{{localize "SW25.Skills.AbilityScoreBonus" value=calculated.bonuses.spirit}}</small></h3>
+              {{#each skillsByAbility.spirit as |skill|}}<div class="skill-line"><button type="button" class="skill-name-roll" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.name}}</button><span>{{skill.time}}</span><select data-action="select-skill-class" data-skill-key="{{skill.key}}">{{#each skill.options as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select><span>{{skill.level}}</span><button type="button" data-action="roll-skill" data-mod="{{skill.mod}}">{{skill.mod}}</button></div>{{/each}}
+              <small class="skill-footnote">{{localize "SW25.Skills.RangerFootnote"}}</small>
+            </div>
           </div>
         </section>
-
-        <section class="paper-panel inventory-box">
-          <h2>{{localize "SW25.Inventory.Title"}} <button type="button" class="panel-add" data-action="add-inventory"><i class="fas fa-plus"></i></button></h2>
-          <h3>{{localize "SW25.Inventory.Items"}}</h3>
-          <div class="inventory-lines">{{#each inventoryItems as |item|}}<div data-item-id="{{item.id}}"><button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button><span>{{item.type}}</span><span>×{{item.system.quantity}}</span><span class="inventory-actions"><button type="button" data-action="post-item" title="{{localize "SW25.Inventory.PostItemTooltip"}}"><i class="fas fa-comment"></i></button><button type="button" class="row-delete inventory-delete" data-action="delete-item" title="{{localize "SW25.Inventory.DeleteItemTooltip"}}"><i class="fas fa-trash"></i></button></span></div>{{else}}<p class="paper-empty">{{localize "SW25.Inventory.EmptyItems"}}</p>{{/each}}</div>
-          <h3>{{localize "SW25.Inventory.Consumables"}}</h3>
-          <div class="inventory-lines consumable-lines">{{#each consumables as |item|}}<div data-item-id="{{item.id}}"><button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button><input type="number" value="{{item.system.quantity}}" disabled><span class="inventory-actions"><button type="button" data-action="post-item" title="{{localize "SW25.Inventory.PostItemTooltip"}}"><i class="fas fa-comment"></i></button><button type="button" class="row-delete inventory-delete" data-action="delete-item" title="{{localize "SW25.Inventory.DeleteConsumableTooltip"}}"><i class="fas fa-trash"></i></button></span></div>{{else}}<p class="paper-empty">{{localize "SW25.Inventory.EmptyConsumables"}}</p>{{/each}}</div>
-          <h3>{{localize "SW25.Inventory.MoneyDebt"}}</h3>
-          <label class="money-line"><span>{{localize "SW25.Inventory.Gumells"}} <strong>{{system.currency.gamels}}</strong></span><input type="text" inputmode="numeric" data-action="adjust-currency" data-currency="gamels" placeholder="{{localize "SW25.Inventory.AmountPlaceholder"}}"></label>
-          <label class="money-line"><span>{{localize "SW25.Inventory.Debt"}} <strong>{{system.currency.debt}}</strong></span><input type="text" inputmode="numeric" data-action="adjust-currency" data-currency="debt" placeholder="{{localize "SW25.Inventory.AmountPlaceholder"}}"></label>
-        </section>
-
-        <section class="paper-panel languages-box"><h2>{{localize "SW25.Languages.Title"}} <button type="button" class="panel-add" data-action="add-language"><i class="fas fa-plus"></i></button></h2><div class="language-head"><span class="language-name-column"></span><span class="language-talk-column">{{localize "SW25.Languages.Talk"}}</span><span class="language-read-column">{{localize "SW25.Languages.Read"}}</span><span class="language-action-column"></span></div>{{#each languages as |language|}}<div class="language-line"><input class="language-name-column" type="text" data-action="edit-language" data-index="{{@index}}" data-field="name" value="{{language.name}}"><input class="language-talk-column" type="checkbox" data-action="edit-language" data-index="{{@index}}" data-field="talk" {{checked language.talk}}><input class="language-read-column" type="checkbox" data-action="edit-language" data-index="{{@index}}" data-field="read" {{checked language.read}}><button type="button" class="row-delete language-action-column" data-action="remove-language" data-index="{{@index}}" title="{{localize "SW25.Languages.RemoveTooltip"}}"><i class="fas fa-times"></i></button></div>{{else}}<p class="paper-empty">{{localize "SW25.Languages.Empty"}}</p>{{/each}}</section>
       </div>
     </div>
 
     <div class="sheet-tab" data-tab-panel="combat">
-      <div class="official-page official-page-two">
-        <section class="paper-panel special-box"><h2>{{localize "SW25.Combat.SpecialModifiers"}}</h2><div class="special-grid">
-<label><span>{{localize "SW25.Combat.SageRiderLevel"}}</span><input type="number" value="{{calculated.monsterKnowledgeClassLevel}}" min="0" disabled title="{{localize "SW25.Combat.SageRiderTooltip"}}"></label>
-<div class="special-check-control"><button type="button" data-action="roll-check" data-check="monsterKnowledge"><span>{{localize "SW25.Combat.MonsterKnowledge"}}</span><strong>{{calculated.monsterKnowledge}}</strong></button><label><span>{{localize "SW25.Common.Bonus"}}</span><input type="number" name="system.combat.monsterKnowledgeBonus" value="{{calculated.monsterKnowledgeBonus}}"></label></div>
-<label><span>{{localize "SW25.Combat.ScoutTacticianLevel"}}</span><input type="number" value="{{calculated.initiativeClassLevel}}" min="0" disabled title="{{localize "SW25.Combat.ScoutTacticianTooltip"}}"></label>
-<div class="special-check-control"><button type="button" data-action="roll-check" data-check="initiative"><span>{{localize "SW25.Combat.Initiative"}}</span><strong>{{calculated.initiative}}</strong></button><label><span>{{localize "SW25.Common.Bonus"}}</span><input type="number" name="system.combat.initiativeBonus" value="{{calculated.initiativeBonus}}"></label></div>
-</div></section>
-        <section class="paper-panel movement-box"><h2>{{localize "SW25.Combat.Movement"}}</h2><div class="movement-track"><label>{{localize "SW25.Combat.LimitedMove"}}<input type="number" value="3" disabled></label><label>{{localize "SW25.Combat.NormalMove"}} <small>{{localize "SW25.Combat.AgilityScoreHint"}}</small><input type="number" value="{{calculated.normalMove}}" disabled></label><label>{{localize "SW25.Combat.FullMove"}}<input type="number" value="{{calculated.fullMove}}" disabled></label></div><input type="text" name="system.combat.movementEnhancements" value="{{system.combat.movementEnhancements}}" placeholder="{{localize "SW25.Combat.MovementEnhancementsPlaceholder"}}"></section>
-        <section class="paper-panel hp-box">
-          <button type="button" class="death-check-button" data-action="roll-death-check" title="{{localize "SW25.Combat.RollDeathCheck"}}" aria-label="{{localize "SW25.Combat.RollDeathCheck"}}"><i class="fas fa-skull-crossbones"></i></button>
-          <div class="resource-heart">
-            <div class="resource-heart-inner">
-              <div class="resource-title">{{localize "SW25.Combat.HP"}}</div>
-              <div class="resource-subtitle">{{localize "SW25.Combat.HitPointsSubtitle"}}</div>
-              <div class="resource-value-line">
-                <input class="resource-current" type="number" name="system.hp.value" value="{{system.hp.value}}" aria-label="{{localize "SW25.Combat.CurrentHP"}}">
-                <span class="resource-divider">/</span>
-                <input class="resource-max" type="number" name="system.hp.max" value="{{calculated.hpMax}}" aria-label="{{localize "SW25.Combat.MaximumHP"}}" readonly>
-              </div>
-              <div class="resource-max-caption">{{localize "SW25.Combat.MaxHP"}}</div>
+      <div class="official-page official-page-combat">
+        <div class="combat-top-row">
+          <section class="paper-panel special-box">
+            <h2>{{localize "SW25.Combat.SpecialModifiers"}}</h2>
+            <div class="special-grid">
+              <label><span>{{localize "SW25.Combat.SageRiderLevel"}}</span><input type="number" value="{{calculated.monsterKnowledgeClassLevel}}" min="0" disabled title="{{localize "SW25.Combat.SageRiderTooltip"}}"></label>
+              <div class="special-check-control"><button type="button" data-action="roll-check" data-check="monsterKnowledge"><span>{{localize "SW25.Combat.MonsterKnowledge"}}</span><strong>{{calculated.monsterKnowledge}}</strong></button><label><span>{{localize "SW25.Common.Bonus"}}</span><input type="number" name="system.combat.monsterKnowledgeBonus" value="{{calculated.monsterKnowledgeBonus}}"></label></div>
+              <label><span>{{localize "SW25.Combat.ScoutTacticianLevel"}}</span><input type="number" value="{{calculated.initiativeClassLevel}}" min="0" disabled title="{{localize "SW25.Combat.ScoutTacticianTooltip"}}"></label>
+              <div class="special-check-control"><button type="button" data-action="roll-check" data-check="initiative"><span>{{localize "SW25.Combat.Initiative"}}</span><strong>{{calculated.initiative}}</strong></button><label><span>{{localize "SW25.Common.Bonus"}}</span><input type="number" name="system.combat.initiativeBonus" value="{{calculated.initiativeBonus}}"></label></div>
             </div>
+          </section>
+
+          <section class="paper-panel movement-box">
+            <h2>{{localize "SW25.Combat.Movement"}}</h2>
+            <div class="movement-track">
+              <label>{{localize "SW25.Combat.LimitedMove"}}<input type="number" value="3" disabled></label>
+              <label>{{localize "SW25.Combat.NormalMove"}} <small>{{localize "SW25.Combat.AgilityScoreHint"}}</small><input type="number" value="{{calculated.normalMove}}" disabled></label>
+              <label>{{localize "SW25.Combat.FullMove"}}<input type="number" value="{{calculated.fullMove}}" disabled></label>
+            </div>
+            <input type="text" name="system.combat.movementEnhancements" value="{{system.combat.movementEnhancements}}" placeholder="{{localize "SW25.Combat.MovementEnhancementsPlaceholder"}}">
+          </section>
+        </div>
+
+        <section class="paper-panel offense-box">
+          <h2>{{localize "SW25.Offense.Title"}} <button type="button" class="panel-add" data-action="add-weapon"><i class="fas fa-plus"></i></button></h2>
+          <div class="offense-selector">
+            <label>{{localize "SW25.Offense.AttackingClass"}}<select data-action="select-offense-class"><option value="">—</option>{{#each offenseClassChoices as |choice|}}<option value="{{choice.value}}" {{#if choice.selected}}selected{{/if}}>{{choice.label}}</option>{{/each}}</select></label>
+            <label>{{localize "SW25.Offense.AccuracyMod"}} <input type="number" name="system.combat.accuracyMod" value="{{system.combat.accuracyMod}}"></label>
+            <button type="button" data-action="roll-check" data-check="accuracy">{{localize "SW25.Offense.Accuracy"}} <strong>{{calculated.accuracy}}</strong></button>
+            <label>{{localize "SW25.Offense.AdditionalDamage"}} <input type="number" name="system.combat.additionalDamage" value="{{system.combat.additionalDamage}}"></label>
           </div>
-          <small>{{localize "SW25.Combat.HPFormulaHint"}}</small>
-        </section>
-        <section class="paper-panel accessories-box"><h2>{{localize "SW25.Accessories.Title"}} <button type="button" class="panel-add" data-action="import-accessory" title="{{localize "SW25.Accessories.ImportTooltip"}}"><i class="fas fa-file-import"></i></button></h2><div class="accessory-table"><div><strong>{{localize "SW25.Accessories.Section"}}</strong><strong>{{localize "SW25.Accessories.Accessory"}}</strong></div>{{#each accessoryRows as |row|}}<label><span>{{row.label}}</span><input type="text" name="system.accessories.{{row.key}}" value="{{row.value}}"></label>{{/each}}</div></section>
-        <section class="paper-panel defense-box"><h2>{{localize "SW25.Defense.Title"}} <button type="button" class="panel-add" data-action="add-armour"><i class="fas fa-plus"></i></button></h2><div class="defense-selector evasion-builder"><label>{{localize "SW25.Defense.DefenseClass"}}<select data-action="select-defense-class"><option value="">—</option>{{#each defenseClassChoices as |choice|}}<option value="{{choice.value}}" {{#if choice.selected}}selected{{/if}}>{{choice.label}}</option>{{/each}}</select></label><span>{{localize "SW25.Common.ClassLv"}} <strong>{{calculated.defenseClassLevel}}</strong></span><span>{{localize "SW25.Defense.AgilityBonus"}} <strong>{{calculated.bonuses.agility}}</strong></span><label>{{localize "SW25.Defense.SituationalEvasionModifier"}} <input type="number" name="system.combat.situationalEvasion" value="{{calculated.situationalEvasion}}"></label></div><div class="defense-table"><div class="def-head"><span>{{localize "SW25.Defense.ArmourShield"}}</span><span title="{{localize "SW25.Defense.Equipped"}}">{{localize "SW25.Defense.EquippedShort"}}</span><span title="{{localize "SW25.Defense.MinStrength"}}">{{localize "SW25.Defense.MinStrengthShort"}}</span><span title="{{localize "SW25.Defense.Evasion"}}">{{localize "SW25.Defense.EvasionShort"}}</span><span title="{{localize "SW25.Defense.Defense"}}">{{localize "SW25.Defense.DefenseShort"}}</span><span title="{{localize "SW25.Defense.MagicalDefense"}}">{{localize "SW25.Defense.MagicalDefenseShort"}}</span><span aria-label="{{localize "SW25.Common.Delete"}}" title="{{localize "SW25.Common.Delete"}}"><i class="fas fa-trash"></i></span></div>{{#each armour as |item|}}<div class="armour-entry" data-item-id="{{item.id}}"><div class="armour-name-cell"><button type="button" class="paper-link" data-action="toggle-armour">{{item.name}}</button>{{#if item.system.notes}}<small>{{item.system.notes}}</small>{{/if}}</div><label class="armour-equipped" title="{{localize "SW25.Defense.EquippedTooltip"}}"><input type="checkbox" data-action="toggle-armour-equipped" {{checked item.system.equipped}}><span class="sr-only">{{localize "SW25.Defense.Equipped"}}</span></label><span>{{item.system.minStrength}}</span><span>{{item.system.evasion}}</span><span>{{item.system.defence}}</span><span>{{item.system.magicalDefence}}</span><button type="button" class="armour-delete" data-action="delete-armour" title="{{localize "SW25.Defense.DeleteArmour"}}"><i class="fas fa-trash"></i></button></div>{{else}}<p class="paper-empty">{{localize "SW25.Defense.Empty"}}</p>{{/each}}</div><div class="defense-totals"><span>{{localize "SW25.Defense.Defense"}} <strong>{{calculated.defense}}</strong></span><span>{{localize "SW25.Defense.MagicalDefense"}} <strong>{{calculated.magicalDefense}}</strong></span></div><div class="resistance-strip"><button type="button" data-action="roll-check" data-check="fortitude">{{localize "SW25.Defense.Fortitude"}} <strong>{{calculated.fortitude}}</strong></button><button type="button" data-action="roll-check" data-check="willpower">{{localize "SW25.Defense.Willpower"}} <strong>{{calculated.willpower}}</strong></button><button type="button" data-action="roll-check" data-check="evasion">{{localize "SW25.Defense.Evasion"}} <strong>{{calculated.evasion}}</strong></button></div></section>
-        <section class="paper-panel magic-box"><h2>{{localize "SW25.Magic.Title"}}</h2>
-          <div class="mp-crystal">
-            <div class="mp-crystal-inner">
-              <div class="resource-title">{{localize "SW25.Combat.MP"}}</div>
-              <div class="resource-subtitle">{{localize "SW25.Combat.ManaPointsSubtitle"}}</div>
-              <div class="resource-value-line">
-                <input class="resource-current" type="number" name="system.mp.value" value="{{system.mp.value}}" aria-label="{{localize "SW25.Combat.CurrentMP"}}">
-                <span class="resource-divider">/</span>
-                <input class="resource-max" type="number" value="{{calculated.mpMax}}" disabled aria-label="{{localize "SW25.Combat.MaximumMP"}}">
-              </div>
-              <div class="resource-max-caption">{{localize "SW25.Combat.MaxMP"}}</div>
+          <div class="weapon-table">
+            <div class="weapon-head">
+              <span>{{localize "SW25.Weapons.Weapon"}}</span><span>{{localize "SW25.Weapons.Stance"}}</span><span>{{localize "SW25.Weapons.MinSTR"}}</span><span>{{localize "SW25.Weapons.Accuracy"}}</span><span>{{localize "SW25.Weapons.Power"}}</span><span class="power-result-heading">3</span><span class="power-result-heading">4</span><span class="power-result-heading">5</span><span class="power-result-heading">6</span><span class="power-result-heading">7</span><span class="power-result-heading">8</span><span class="power-result-heading">9</span><span class="power-result-heading">10</span><span class="power-result-heading">11</span><span class="power-result-heading">12</span><span>{{localize "SW25.Weapons.CritShort"}}</span><span>{{localize "SW25.Weapons.AddDamage"}}</span><span>{{localize "SW25.Weapons.Roll"}}</span><span>{{localize "SW25.Common.Delete"}}</span>
             </div>
-          </div>
-          <div class="page-two-magic-power"><select data-action="select-magic-class" aria-label="{{localize "SW25.Magic.WizardClass"}}"><option value="">{{localize "SW25.Magic.WizardClassOption"}}</option>{{#each magicClassChoices as |choice|}}<option value="{{choice.value}}" {{#if choice.selected}}selected{{/if}}>{{choice.label}}</option>{{/each}}</select><button type="button" class="magic-power-roll" data-action="roll-check" data-check="magicPower">{{localize "SW25.Magic.MagicPower"}} <strong>{{calculated.magicPower}}</strong></button></div><div class="magic-list">{{#each favouriteSpellLevels as |levelGroup|}}<h3 class="spell-level-heading">{{levelGroup.label}}</h3>{{#each levelGroup.items as |item|}}<div data-item-id="{{item.id}}"><button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button><span>{{localize "SW25.Common.LvValue" level=item.system.level}}</span><span>{{localize "SW25.Magic.MPCost" cost=item.system.mpCost}}</span><button type="button" data-action="cast-spell">{{localize "SW25.Magic.Cast"}}</button></div>{{/each}}{{else}}<p class="paper-empty">{{localize "SW25.Magic.EmptyFavourites"}}</p>{{/each}}</div></section>
-        <section class="paper-panel feats-box">
-          <h2>{{localize "SW25.Feats.Title"}} <button type="button" class="panel-add" data-action="add-feat"><i class="fas fa-plus"></i></button></h2>
-          <div class="feat-list">
-            <div class="feat-row feat-head">
-              <span>{{localize "SW25.Common.Name"}}</span><span>{{localize "SW25.Feats.Prerequisite"}}</span><span>{{localize "SW25.Feats.Use"}}</span><span></span>
-            </div>
-            {{#each feats as |item|}}
-              <div class="feat-entry" data-item-id="{{item.id}}">
-                <div class="feat-row">
-                  <button type="button" class="paper-link feat-name" data-action="toggle-feat">{{item.name}}</button>
-                  <span class="feat-prerequisite">{{item.system.prerequisite}}</span>
-                  <span class="feat-use">{{item.system.use}}</span>
-                  <span class="feat-actions">
-                    <button type="button" class="feat-post" data-action="post-item" title="{{localize "SW25.Feats.PostTooltip"}}"><i class="fas fa-comment"></i></button>
-                    <button type="button" class="feat-edit" data-action="edit-item" title="{{localize "SW25.Feats.EditTooltip"}}"><i class="fas fa-pen"></i></button>
-                    <button type="button" class="feat-delete" data-action="delete-item" title="{{localize "SW25.Feats.DeleteTooltip"}}"><i class="fas fa-trash"></i></button>
-                  </span>
-                </div>
-                <div class="feat-details">
-                  <strong>{{localize "SW25.Feats.Summary"}}</strong>
-                  <p>{{#if item.system.summary}}{{item.system.summary}}{{else}}{{item.system.description}}{{/if}}</p>
-                  {{#if item.system.sourceUrl}}<small>{{item.system.sourceUrl}}</small>{{/if}}
-                </div>
+            {{#each weapons as |item|}}
+              <div class="combat-weapon-row" data-item-id="{{item.id}}">
+                <button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button>
+                <span>{{#if item.system.stance}}{{item.system.stance}}{{else}}{{item.system.usage}}{{/if}}</span>
+                <span>{{item.system.minStrength}}</span>
+                <span>{{item.system.accuracy}}</span>
+                <span>{{item.system.power}}</span>
+                {{#if item.system.artificerPowered}}
+                  <span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span>
+                {{else}}
+                  <span class="power-result">{{lookup item.system.powerTable "3"}}</span><span class="power-result">{{lookup item.system.powerTable "4"}}</span><span class="power-result">{{lookup item.system.powerTable "5"}}</span><span class="power-result">{{lookup item.system.powerTable "6"}}</span><span class="power-result">{{lookup item.system.powerTable "7"}}</span><span class="power-result">{{lookup item.system.powerTable "8"}}</span><span class="power-result">{{lookup item.system.powerTable "9"}}</span><span class="power-result">{{lookup item.system.powerTable "10"}}</span><span class="power-result">{{lookup item.system.powerTable "11"}}</span><span class="power-result">{{lookup item.system.powerTable "12"}}</span>
+                {{/if}}
+                <span>{{item.system.critical}}</span>
+                <span>{{item.system.additionalDamage}}</span>
+                {{#if item.system.artificerPowered}}<span title="{{localize "SW25.Weapons.BulletSpellDamageTooltip"}}">-</span>{{else}}<button type="button" data-action="roll-weapon" title="{{localize "SW25.Weapons.RollDamageTooltip"}}"><i class="fas fa-dice-d6"></i></button>{{/if}}
+                <button type="button" class="weapon-trash" data-action="delete-weapon" title="{{localize "SW25.Weapons.DeleteTooltip"}}"><i class="fas fa-trash"></i></button>
               </div>
             {{else}}
-              <p class="paper-empty">{{localize "SW25.Feats.Empty"}}</p>
+              <p class="paper-empty">{{localize "SW25.Weapons.Empty"}}</p>
             {{/each}}
           </div>
         </section>
@@ -209,80 +230,157 @@
           </div>
         </section>
 
-        <div class="page-two-corner">
-        <section class="paper-panel abilities-box">
-          <h2>{{localize "SW25.RacialAbilities.Title"}}</h2>
-          <div class="racial-ability-list">
-            {{#each racialAbilities as |item|}}
-              <div class="additional-row" data-item-id="{{item.id}}">
-                <button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button>
-                <span class="racial-ability-actions"><button type="button" data-action="post-item" title="{{localize "SW25.RacialAbilities.PostTooltip"}}"><i class="fas fa-comment"></i></button><button type="button" class="row-delete" data-action="delete-item" title="{{localize "SW25.RacialAbilities.DeleteTooltip"}}"><i class="fas fa-times"></i></button></span>
+        <div class="combat-bottom-row">
+          <section class="paper-panel defense-box">
+            <h2>{{localize "SW25.Defense.Title"}} <button type="button" class="panel-add" data-action="add-armour"><i class="fas fa-plus"></i></button></h2>
+            <div class="defense-selector evasion-builder">
+              <label>{{localize "SW25.Defense.DefenseClass"}}<select data-action="select-defense-class"><option value="">—</option>{{#each defenseClassChoices as |choice|}}<option value="{{choice.value}}" {{#if choice.selected}}selected{{/if}}>{{choice.label}}</option>{{/each}}</select></label>
+              <span>{{localize "SW25.Common.ClassLv"}} <strong>{{calculated.defenseClassLevel}}</strong></span>
+              <span>{{localize "SW25.Defense.AgilityBonus"}} <strong>{{calculated.bonuses.agility}}</strong></span>
+              <label>{{localize "SW25.Defense.SituationalEvasionModifier"}} <input type="number" name="system.combat.situationalEvasion" value="{{calculated.situationalEvasion}}"></label>
+            </div>
+            <div class="defense-table">
+              <div class="def-head"><span>{{localize "SW25.Defense.ArmourShield"}}</span><span title="{{localize "SW25.Defense.Equipped"}}">{{localize "SW25.Defense.EquippedShort"}}</span><span title="{{localize "SW25.Defense.MinStrength"}}">{{localize "SW25.Defense.MinStrengthShort"}}</span><span title="{{localize "SW25.Defense.Evasion"}}">{{localize "SW25.Defense.EvasionShort"}}</span><span title="{{localize "SW25.Defense.Defense"}}">{{localize "SW25.Defense.DefenseShort"}}</span><span title="{{localize "SW25.Defense.MagicalDefense"}}">{{localize "SW25.Defense.MagicalDefenseShort"}}</span><span aria-label="{{localize "SW25.Common.Delete"}}" title="{{localize "SW25.Common.Delete"}}"><i class="fas fa-trash"></i></span></div>
+              {{#each armour as |item|}}<div class="armour-entry" data-item-id="{{item.id}}"><div class="armour-name-cell"><button type="button" class="paper-link" data-action="toggle-armour">{{item.name}}</button>{{#if item.system.notes}}<small>{{item.system.notes}}</small>{{/if}}</div><label class="armour-equipped" title="{{localize "SW25.Defense.EquippedTooltip"}}"><input type="checkbox" data-action="toggle-armour-equipped" {{checked item.system.equipped}}><span class="sr-only">{{localize "SW25.Defense.Equipped"}}</span></label><span>{{item.system.minStrength}}</span><span>{{item.system.evasion}}</span><span>{{item.system.defence}}</span><span>{{item.system.magicalDefence}}</span><button type="button" class="armour-delete" data-action="delete-armour" title="{{localize "SW25.Defense.DeleteArmour"}}"><i class="fas fa-trash"></i></button></div>{{else}}<p class="paper-empty">{{localize "SW25.Defense.Empty"}}</p>{{/each}}
+            </div>
+            <div class="defense-totals"><span>{{localize "SW25.Defense.Defense"}} <strong>{{calculated.defense}}</strong></span><span>{{localize "SW25.Defense.MagicalDefense"}} <strong>{{calculated.magicalDefense}}</strong></span></div>
+            <div class="resistance-strip"><button type="button" data-action="roll-check" data-check="fortitude">{{localize "SW25.Defense.Fortitude"}} <strong>{{calculated.fortitude}}</strong></button><button type="button" data-action="roll-check" data-check="willpower">{{localize "SW25.Defense.Willpower"}} <strong>{{calculated.willpower}}</strong></button><button type="button" data-action="roll-check" data-check="evasion">{{localize "SW25.Defense.Evasion"}} <strong>{{calculated.evasion}}</strong></button></div>
+          </section>
+
+          <section class="paper-panel feats-box">
+            <h2>{{localize "SW25.Feats.Title"}} <button type="button" class="panel-add" data-action="add-feat"><i class="fas fa-plus"></i></button></h2>
+            <div class="feat-list">
+              <div class="feat-row feat-head">
+                <span>{{localize "SW25.Common.Name"}}</span><span>{{localize "SW25.Feats.Prerequisite"}}</span><span>{{localize "SW25.Feats.Use"}}</span><span></span>
               </div>
-            {{else}}
-              <p class="paper-empty">{{localize "SW25.RacialAbilities.Empty"}}</p>
-            {{/each}}
-          </div>
-        </section>
-        <section class="paper-panel work-skills-box">
-          <h2>{{localize "SW25.WorkSkills.Title"}} <button type="button" class="panel-add" data-action="add-work-skill" title="{{localize "SW25.WorkSkills.AddTooltip"}}"><i class="fas fa-plus"></i></button></h2>
-          <div class="work-skills-list">
-            {{#each workSkills as |skill|}}
-            <div class="work-skill-entry {{#if skill.expanded}}expanded{{/if}}" data-work-skill-index="{{skill.skillIndex}}" data-work-skill-id="{{skill.id}}">
-              <div class="work-skill-header">
-                <button type="button" class="paper-link" data-action="toggle-work-skill">{{skill.name}}</button>
-                <label>{{localize "SW25.Common.Lv"}} <input type="number" data-action="edit-work-skill" data-skill-index="{{skill.skillIndex}}" data-field="level" value="{{skill.level}}" min="0"></label>
-                <label>{{localize "SW25.WorkSkills.XP"}} <input type="number" data-action="edit-work-skill" data-skill-index="{{skill.skillIndex}}" data-field="xp" value="{{skill.xp}}" min="0"></label>
-                <button type="button" data-action="add-work-check" data-skill-index="{{skill.skillIndex}}" title="{{localize "SW25.WorkSkills.AddCheckTooltip"}}"><i class="fas fa-plus"></i></button>
-                <button type="button" data-action="delete-work-skill" data-skill-index="{{skill.skillIndex}}" title="{{localize "SW25.WorkSkills.DeleteTooltip"}}"><i class="fas fa-trash"></i></button>
-              </div>
-              <div class="work-skill-details">
-                <label>{{localize "SW25.Common.Name"}} <input type="text" data-action="edit-work-skill" data-skill-index="{{skill.skillIndex}}" data-field="name" value="{{skill.name}}"></label>
-                <label>{{localize "SW25.Common.Description"}} <textarea data-action="edit-work-skill" data-skill-index="{{skill.skillIndex}}" data-field="description">{{skill.description}}</textarea></label>
-                <div class="work-checks-list">
-                  {{#each skill.checks as |check|}}
-                  <div class="work-check-entry {{#if check.expanded}}expanded{{/if}}" data-work-check-key="{{skill.id}}:{{check.id}}">
-                    <div class="work-check-row">
-                      <button type="button" class="paper-link" data-action="toggle-work-check">{{check.name}}</button>
-                      <input type="text" data-action="edit-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" data-field="time" value="{{check.time}}" title="{{localize "SW25.WorkSkills.TimeRequiredTooltip"}}">
-                      <select data-action="edit-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" data-field="ability">{{#each check.abilityOptions as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select>
-                      <button type="button" data-action="roll-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" title="{{localize "SW25.WorkSkills.RollCheckTooltip"}}"><i class="fas fa-dice-d6"></i></button>
-                      <button type="button" data-action="delete-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" title="{{localize "SW25.WorkSkills.DeleteCheckTooltip"}}"><i class="fas fa-times"></i></button>
-                    </div>
-                    <div class="work-check-details"><label>{{localize "SW25.Common.Name"}} <input type="text" data-action="edit-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" data-field="name" value="{{check.name}}"></label><label>{{localize "SW25.Common.Description"}} <textarea data-action="edit-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" data-field="description">{{check.description}}</textarea></label></div>
+              {{#each feats as |item|}}
+                <div class="feat-entry" data-item-id="{{item.id}}">
+                  <div class="feat-row">
+                    <button type="button" class="paper-link feat-name" data-action="toggle-feat">{{item.name}}</button>
+                    <span class="feat-prerequisite">{{item.system.prerequisite}}</span>
+                    <span class="feat-use">{{item.system.use}}</span>
+                    <span class="feat-actions">
+                      <button type="button" class="feat-post" data-action="post-item" title="{{localize "SW25.Feats.PostTooltip"}}"><i class="fas fa-comment"></i></button>
+                      <button type="button" class="feat-edit" data-action="edit-item" title="{{localize "SW25.Feats.EditTooltip"}}"><i class="fas fa-pen"></i></button>
+                      <button type="button" class="feat-delete" data-action="delete-item" title="{{localize "SW25.Feats.DeleteTooltip"}}"><i class="fas fa-trash"></i></button>
+                    </span>
                   </div>
-                  {{else}}<p class="paper-empty">{{localize "SW25.WorkSkills.EmptyChecks"}}</p>{{/each}}
+                  <div class="feat-details">
+                    <strong>{{localize "SW25.Feats.Summary"}}</strong>
+                    <p>{{#if item.system.summary}}{{item.system.summary}}{{else}}{{item.system.description}}{{/if}}</p>
+                    {{#if item.system.sourceUrl}}<small>{{item.system.sourceUrl}}</small>{{/if}}
+                  </div>
+                </div>
+              {{else}}
+                <p class="paper-empty">{{localize "SW25.Feats.Empty"}}</p>
+              {{/each}}
+            </div>
+          </section>
+        </div>
+
+        <section class="paper-panel magic-box">
+          <h2>{{localize "SW25.Magic.Title"}}</h2>
+          <div class="page-two-magic-power"><select data-action="select-magic-class" aria-label="{{localize "SW25.Magic.WizardClass"}}"><option value="">{{localize "SW25.Magic.WizardClassOption"}}</option>{{#each magicClassChoices as |choice|}}<option value="{{choice.value}}" {{#if choice.selected}}selected{{/if}}>{{choice.label}}</option>{{/each}}</select><button type="button" class="magic-power-roll" data-action="roll-check" data-check="magicPower">{{localize "SW25.Magic.MagicPower"}} <strong>{{calculated.magicPower}}</strong></button></div>
+          <div class="magic-list">{{#each favouriteSpellLevels as |levelGroup|}}<h3 class="spell-level-heading">{{levelGroup.label}}</h3>{{#each levelGroup.items as |item|}}<div data-item-id="{{item.id}}"><button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button><span>{{localize "SW25.Common.LvValue" level=item.system.level}}</span><span>{{localize "SW25.Magic.MPCost" cost=item.system.mpCost}}</span><button type="button" data-action="cast-spell">{{localize "SW25.Magic.Cast"}}</button></div>{{/each}}{{else}}<p class="paper-empty">{{localize "SW25.Magic.EmptyFavourites"}}</p>{{/each}}</div>
+        </section>
+      </div>
+    </div>
+
+    <div class="sheet-tab" data-tab-panel="inventory">
+      <div class="official-page official-page-inventory">
+        <section class="paper-panel inventory-box">
+          <h2>{{localize "SW25.Inventory.Title"}} <button type="button" class="panel-add" data-action="add-inventory"><i class="fas fa-plus"></i></button></h2>
+          <h3>{{localize "SW25.Inventory.Items"}}</h3>
+          <div class="inventory-lines">{{#each inventoryItems as |item|}}<div data-item-id="{{item.id}}"><button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button><span>{{item.type}}</span><span>×{{item.system.quantity}}</span><span class="inventory-actions"><button type="button" data-action="post-item" title="{{localize "SW25.Inventory.PostItemTooltip"}}"><i class="fas fa-comment"></i></button><button type="button" class="row-delete inventory-delete" data-action="delete-item" title="{{localize "SW25.Inventory.DeleteItemTooltip"}}"><i class="fas fa-trash"></i></button></span></div>{{else}}<p class="paper-empty">{{localize "SW25.Inventory.EmptyItems"}}</p>{{/each}}</div>
+          <h3>{{localize "SW25.Inventory.Consumables"}}</h3>
+          <div class="inventory-lines consumable-lines">{{#each consumables as |item|}}<div data-item-id="{{item.id}}"><button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button><input type="number" value="{{item.system.quantity}}" disabled><span class="inventory-actions"><button type="button" data-action="post-item" title="{{localize "SW25.Inventory.PostItemTooltip"}}"><i class="fas fa-comment"></i></button><button type="button" class="row-delete inventory-delete" data-action="delete-item" title="{{localize "SW25.Inventory.DeleteConsumableTooltip"}}"><i class="fas fa-trash"></i></button></span></div>{{else}}<p class="paper-empty">{{localize "SW25.Inventory.EmptyConsumables"}}</p>{{/each}}</div>
+          <h3>{{localize "SW25.Inventory.MoneyDebt"}}</h3>
+          <label class="money-line"><span>{{localize "SW25.Inventory.Gumells"}} <strong>{{system.currency.gamels}}</strong></span><input type="text" inputmode="numeric" data-action="adjust-currency" data-currency="gamels" placeholder="{{localize "SW25.Inventory.AmountPlaceholder"}}"></label>
+          <label class="money-line"><span>{{localize "SW25.Inventory.Debt"}} <strong>{{system.currency.debt}}</strong></span><input type="text" inputmode="numeric" data-action="adjust-currency" data-currency="debt" placeholder="{{localize "SW25.Inventory.AmountPlaceholder"}}"></label>
+        </section>
+
+        <section class="paper-panel accessories-box">
+          <h2>{{localize "SW25.Accessories.Title"}} <button type="button" class="panel-add" data-action="import-accessory" title="{{localize "SW25.Accessories.ImportTooltip"}}"><i class="fas fa-file-import"></i></button></h2>
+          <div class="accessory-table"><div><strong>{{localize "SW25.Accessories.Section"}}</strong><strong>{{localize "SW25.Accessories.Accessory"}}</strong></div>{{#each accessoryRows as |row|}}<label><span>{{row.label}}</span><input type="text" name="system.accessories.{{row.key}}" value="{{row.value}}"></label>{{/each}}</div>
+        </section>
+      </div>
+    </div>
+
+    <div class="sheet-tab" data-tab-panel="biography">
+      <div class="official-page official-page-biography">
+        <section class="paper-panel biography-box">
+          <h2>{{localize "SW25.Biography.Title"}}</h2>
+          <div class="bio-triple">
+            <label class="race-field"><span>{{localize "SW25.Biography.Race"}}</span><span class="inline-edit"><input type="text" data-action="edit-race-name" value="{{race.name}}" placeholder="{{localize "SW25.Biography.RacePlaceholder"}}"><button type="button" class="mini-plus" data-action="import-race" title="{{localize "SW25.Biography.ImportRaceTooltip"}}"><i class="fas fa-file-import"></i></button></span></label>
+            <label><span>{{localize "SW25.Biography.Age"}}</span><input type="text" name="system.biography.age" value="{{system.biography.age}}"></label>
+            <label><span>{{localize "SW25.Biography.Gender"}}</span><input type="text" name="system.biography.gender" value="{{system.biography.gender}}"></label>
+          </div>
+          <label><span>{{localize "SW25.Biography.ReputationPoints"}}</span><input type="number" name="system.biography.reputation" value="{{system.biography.reputation}}"></label>
+          <label><span>{{localize "SW25.Biography.Rank"}}</span><input type="text" name="system.biography.rank" value="{{system.biography.rank}}"></label>
+          <div class="bio-double">
+            <label><span>{{localize "SW25.Biography.SwordShards"}}</span><input type="number" name="system.biography.swordShards" value="{{system.biography.swordShards}}"></label>
+            <div class="soulscar-mini"><span>{{localize "SW25.Biography.Soulscars"}}</span><div>{{#each soulscarCircles as |circle|}}<button type="button" class="soulscar-circle {{#if circle.active}}active{{/if}}" data-action="set-soulscars" data-value="{{circle.value}}"></button>{{/each}}</div></div>
+          </div>
+          <label class="background-line"><span>{{localize "SW25.Biography.Background"}}</span><input type="text" name="system.background.name" data-direct-path="system.background.name" value="{{system.background.name}}"></label>
+          <textarea name="system.biography.notes" placeholder="{{localize "SW25.Biography.NotesPlaceholder"}}">{{system.biography.notes}}</textarea>
+        </section>
+
+        <div class="biography-right-column">
+          <section class="paper-panel abilities-box">
+            <h2>{{localize "SW25.RacialAbilities.Title"}}</h2>
+            <div class="racial-ability-list">
+              {{#each racialAbilities as |item|}}
+                <div class="additional-row" data-item-id="{{item.id}}">
+                  <button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button>
+                  <span class="racial-ability-actions"><button type="button" data-action="post-item" title="{{localize "SW25.RacialAbilities.PostTooltip"}}"><i class="fas fa-comment"></i></button><button type="button" class="row-delete" data-action="delete-item" title="{{localize "SW25.RacialAbilities.DeleteTooltip"}}"><i class="fas fa-times"></i></button></span>
+                </div>
+              {{else}}
+                <p class="paper-empty">{{localize "SW25.RacialAbilities.Empty"}}</p>
+              {{/each}}
+            </div>
+          </section>
+
+          <section class="paper-panel languages-box">
+            <h2>{{localize "SW25.Languages.Title"}} <button type="button" class="panel-add" data-action="add-language"><i class="fas fa-plus"></i></button></h2>
+            <div class="language-head"><span class="language-name-column"></span><span class="language-talk-column">{{localize "SW25.Languages.Talk"}}</span><span class="language-read-column">{{localize "SW25.Languages.Read"}}</span><span class="language-action-column"></span></div>
+            {{#each languages as |language|}}<div class="language-line"><input class="language-name-column" type="text" data-action="edit-language" data-index="{{@index}}" data-field="name" value="{{language.name}}"><input class="language-talk-column" type="checkbox" data-action="edit-language" data-index="{{@index}}" data-field="talk" {{checked language.talk}}><input class="language-read-column" type="checkbox" data-action="edit-language" data-index="{{@index}}" data-field="read" {{checked language.read}}><button type="button" class="row-delete language-action-column" data-action="remove-language" data-index="{{@index}}" title="{{localize "SW25.Languages.RemoveTooltip"}}"><i class="fas fa-times"></i></button></div>{{else}}<p class="paper-empty">{{localize "SW25.Languages.Empty"}}</p>{{/each}}
+          </section>
+
+          <section class="paper-panel work-skills-box">
+            <h2>{{localize "SW25.WorkSkills.Title"}} <button type="button" class="panel-add" data-action="add-work-skill" title="{{localize "SW25.WorkSkills.AddTooltip"}}"><i class="fas fa-plus"></i></button></h2>
+            <div class="work-skills-list">
+              {{#each workSkills as |skill|}}
+              <div class="work-skill-entry {{#if skill.expanded}}expanded{{/if}}" data-work-skill-index="{{skill.skillIndex}}" data-work-skill-id="{{skill.id}}">
+                <div class="work-skill-header">
+                  <button type="button" class="paper-link" data-action="toggle-work-skill">{{skill.name}}</button>
+                  <label>{{localize "SW25.Common.Lv"}} <input type="number" data-action="edit-work-skill" data-skill-index="{{skill.skillIndex}}" data-field="level" value="{{skill.level}}" min="0"></label>
+                  <label>{{localize "SW25.WorkSkills.XP"}} <input type="number" data-action="edit-work-skill" data-skill-index="{{skill.skillIndex}}" data-field="xp" value="{{skill.xp}}" min="0"></label>
+                  <button type="button" data-action="add-work-check" data-skill-index="{{skill.skillIndex}}" title="{{localize "SW25.WorkSkills.AddCheckTooltip"}}"><i class="fas fa-plus"></i></button>
+                  <button type="button" data-action="delete-work-skill" data-skill-index="{{skill.skillIndex}}" title="{{localize "SW25.WorkSkills.DeleteTooltip"}}"><i class="fas fa-trash"></i></button>
+                </div>
+                <div class="work-skill-details">
+                  <label>{{localize "SW25.Common.Name"}} <input type="text" data-action="edit-work-skill" data-skill-index="{{skill.skillIndex}}" data-field="name" value="{{skill.name}}"></label>
+                  <label>{{localize "SW25.Common.Description"}} <textarea data-action="edit-work-skill" data-skill-index="{{skill.skillIndex}}" data-field="description">{{skill.description}}</textarea></label>
+                  <div class="work-checks-list">
+                    {{#each skill.checks as |check|}}
+                    <div class="work-check-entry {{#if check.expanded}}expanded{{/if}}" data-work-check-key="{{skill.id}}:{{check.id}}">
+                      <div class="work-check-row">
+                        <button type="button" class="paper-link" data-action="toggle-work-check">{{check.name}}</button>
+                        <input type="text" data-action="edit-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" data-field="time" value="{{check.time}}" title="{{localize "SW25.WorkSkills.TimeRequiredTooltip"}}">
+                        <select data-action="edit-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" data-field="ability">{{#each check.abilityOptions as |option|}}<option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}</select>
+                        <button type="button" data-action="roll-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" title="{{localize "SW25.WorkSkills.RollCheckTooltip"}}"><i class="fas fa-dice-d6"></i></button>
+                        <button type="button" data-action="delete-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" title="{{localize "SW25.WorkSkills.DeleteCheckTooltip"}}"><i class="fas fa-times"></i></button>
+                      </div>
+                      <div class="work-check-details"><label>{{localize "SW25.Common.Name"}} <input type="text" data-action="edit-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" data-field="name" value="{{check.name}}"></label><label>{{localize "SW25.Common.Description"}} <textarea data-action="edit-work-check" data-skill-index="{{skill.skillIndex}}" data-check-index="{{check.checkIndex}}" data-field="description">{{check.description}}</textarea></label></div>
+                    </div>
+                    {{else}}<p class="paper-empty">{{localize "SW25.WorkSkills.EmptyChecks"}}</p>{{/each}}
+                  </div>
                 </div>
               </div>
+              {{else}}<p class="paper-empty">{{localize "SW25.WorkSkills.Empty"}}</p>{{/each}}
             </div>
-            {{else}}<p class="paper-empty">{{localize "SW25.WorkSkills.Empty"}}</p>{{/each}}
-          </div>
-        </section>
+          </section>
         </div>
-        <section class="paper-panel offense-box"><h2>{{localize "SW25.Offense.Title"}} <button type="button" class="panel-add" data-action="add-weapon"><i class="fas fa-plus"></i></button></h2><div class="offense-selector"><label>{{localize "SW25.Offense.AttackingClass"}}<select data-action="select-offense-class"><option value="">—</option>{{#each offenseClassChoices as |choice|}}<option value="{{choice.value}}" {{#if choice.selected}}selected{{/if}}>{{choice.label}}</option>{{/each}}</select></label><label>{{localize "SW25.Offense.AccuracyMod"}} <input type="number" name="system.combat.accuracyMod" value="{{system.combat.accuracyMod}}"></label><button type="button" data-action="roll-check" data-check="accuracy">{{localize "SW25.Offense.Accuracy"}} <strong>{{calculated.accuracy}}</strong></button><label>{{localize "SW25.Offense.AdditionalDamage"}} <input type="number" name="system.combat.additionalDamage" value="{{system.combat.additionalDamage}}"></label></div><div class="weapon-table">
-          <div class="weapon-head">
-            <span>{{localize "SW25.Weapons.Weapon"}}</span><span>{{localize "SW25.Weapons.Stance"}}</span><span>{{localize "SW25.Weapons.MinSTR"}}</span><span>{{localize "SW25.Weapons.Accuracy"}}</span><span>{{localize "SW25.Weapons.Power"}}</span><span class="power-result-heading">3</span><span class="power-result-heading">4</span><span class="power-result-heading">5</span><span class="power-result-heading">6</span><span class="power-result-heading">7</span><span class="power-result-heading">8</span><span class="power-result-heading">9</span><span class="power-result-heading">10</span><span class="power-result-heading">11</span><span class="power-result-heading">12</span><span>{{localize "SW25.Weapons.CritShort"}}</span><span>{{localize "SW25.Weapons.AddDamage"}}</span><span>{{localize "SW25.Weapons.Roll"}}</span><span>{{localize "SW25.Common.Delete"}}</span>
-          </div>
-          {{#each weapons as |item|}}
-            <div class="combat-weapon-row" data-item-id="{{item.id}}">
-              <button type="button" class="paper-link" data-action="edit-item">{{item.name}}</button>
-              <span>{{#if item.system.stance}}{{item.system.stance}}{{else}}{{item.system.usage}}{{/if}}</span>
-              <span>{{item.system.minStrength}}</span>
-              <span>{{item.system.accuracy}}</span>
-              <span>{{item.system.power}}</span>
-              {{#if item.system.artificerPowered}}
-                <span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span><span class="power-result">-</span>
-              {{else}}
-                <span class="power-result">{{lookup item.system.powerTable "3"}}</span><span class="power-result">{{lookup item.system.powerTable "4"}}</span><span class="power-result">{{lookup item.system.powerTable "5"}}</span><span class="power-result">{{lookup item.system.powerTable "6"}}</span><span class="power-result">{{lookup item.system.powerTable "7"}}</span><span class="power-result">{{lookup item.system.powerTable "8"}}</span><span class="power-result">{{lookup item.system.powerTable "9"}}</span><span class="power-result">{{lookup item.system.powerTable "10"}}</span><span class="power-result">{{lookup item.system.powerTable "11"}}</span><span class="power-result">{{lookup item.system.powerTable "12"}}</span>
-              {{/if}}
-              <span>{{item.system.critical}}</span>
-              <span>{{item.system.additionalDamage}}</span>
-              {{#if item.system.artificerPowered}}<span title="{{localize "SW25.Weapons.BulletSpellDamageTooltip"}}">-</span>{{else}}<button type="button" data-action="roll-weapon" title="{{localize "SW25.Weapons.RollDamageTooltip"}}"><i class="fas fa-dice-d6"></i></button>{{/if}}
-              <button type="button" class="weapon-trash" data-action="delete-weapon" title="{{localize "SW25.Weapons.DeleteTooltip"}}"><i class="fas fa-trash"></i></button>
-            </div>
-          {{else}}
-            <p class="paper-empty">{{localize "SW25.Weapons.Empty"}}</p>
-          {{/each}}
-        </div></section>
       </div>
     </div>
 

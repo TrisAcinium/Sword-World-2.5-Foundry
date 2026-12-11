@@ -16,8 +16,8 @@ export class SW25ActorSheet extends ActorSheet {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["sw25", "sheet", "actor"],
-      width: 1120,
-      height: 820,
+      width: 1180,
+      height: 860,
       resizable: true,
       scrollY: [".tab-content"],
       dragDrop: [{ dragSelector:"[data-item-id]", dropSelector:".sw25-official-sheet" }]
@@ -549,11 +549,12 @@ export class SW25ActorSheet extends ActorSheet {
 
 
     const setActiveTab = tabName => {
+      const targetTab = html.find(`.tab-button[data-tab="${tabName}"]`).length ? tabName : "overview";
       html.find(".tab-button").removeClass("active");
       html.find(".sheet-tab").removeClass("active");
-      html.find(`.tab-button[data-tab="${tabName}"]`).addClass("active");
-      html.find(`.sheet-tab[data-tab-panel="${tabName}"]`).addClass("active");
-      this._activeTab = tabName;
+      html.find(`.tab-button[data-tab="${targetTab}"]`).addClass("active");
+      html.find(`.sheet-tab[data-tab-panel="${targetTab}"]`).addClass("active");
+      this._activeTab = targetTab;
     };
 
     setActiveTab(this._activeTab ?? "overview");

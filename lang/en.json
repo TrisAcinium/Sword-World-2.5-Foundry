@@ -21,6 +21,11 @@
     "Sheet": {
       "PageOne": "Page One",
       "PageTwo": "Page Two",
+      "TabOverview": "Overview",
+      "TabSkills": "Skills",
+      "TabCombat": "Combat",
+      "TabInventory": "Inventory",
+      "TabBiography": "Biography",
       "Style": "Style",
       "StylePaper": "Paper",
       "StyleAdventurer": "Adventurer",

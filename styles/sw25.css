@@ -2109,3 +2109,1347 @@ form.sw25-official-sheet.sw25-theme-adventurer .class-feature-page.class-page-dr
 .sw25-official-sheet [data-item-id][draggable="true"]:active {
   cursor:grabbing;
 }
+
+/* v0.16.0: 5-tab character sheet overhaul & Traditional Chinese legibility */
+.sw25.sheet.actor:not(.monster-sheet) {
+  min-width: 920px;
+  min-height: 640px;
+}
+
+form.sw25-official-sheet {
+  font-family: Georgia, "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Times New Roman", serif;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #292622;
+}
+
+form.sw25-official-sheet input,
+form.sw25-official-sheet select,
+form.sw25-official-sheet textarea,
+form.sw25-official-sheet button {
+  font-family: inherit;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .paper-link {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+form.sw25-official-sheet .paper-empty {
+  margin: 12px 8px;
+  font-size: 14px;
+}
+
+/* Navigation Tabs & Controls */
+form.sw25-official-sheet .official-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 2px 4px 0;
+  overflow: visible;
+  border-bottom: 2px solid #493b2f;
+}
+
+form.sw25-official-sheet .official-tab-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 5px;
+  flex: 1 1 580px;
+  min-width: 0;
+}
+
+form.sw25-official-sheet .official-tabs .tab-button {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 14.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+form.sw25-official-sheet .official-tab-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-left: auto;
+  padding-bottom: 4px;
+}
+
+form.sw25-official-sheet .official-tabs .sheet-appearance-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+form.sw25-official-sheet .official-tabs .sheet-appearance-control select {
+  width: auto;
+  min-width: 104px;
+  height: 32px;
+  padding: 2px 8px;
+  font-size: 13.5px;
+}
+
+form.sw25-official-sheet .official-tabs .rest-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 0;
+}
+
+form.sw25-official-sheet .official-tabs .rest-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Fluid Page Container & Reset Legacy Grid Areas */
+form.sw25-official-sheet .official-page {
+  width: 100%;
+  max-width: 1280px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 14px 16px;
+  box-sizing: border-box;
+}
+
+form.sw25-official-sheet .class-box,
+form.sw25-official-sheet .portrait-column,
+form.sw25-official-sheet .biography-box,
+form.sw25-official-sheet .skills-box,
+form.sw25-official-sheet .ability-score-box,
+form.sw25-official-sheet .inventory-box,
+form.sw25-official-sheet .languages-box,
+form.sw25-official-sheet .special-box,
+form.sw25-official-sheet .movement-box,
+form.sw25-official-sheet .hp-box,
+form.sw25-official-sheet .mp-box,
+form.sw25-official-sheet .accessories-box,
+form.sw25-official-sheet .defense-box,
+form.sw25-official-sheet .magic-box,
+form.sw25-official-sheet .feats-box,
+form.sw25-official-sheet .offense-box,
+form.sw25-official-sheet .weapons-box,
+form.sw25-official-sheet .abilities-box,
+form.sw25-official-sheet .work-skills-box {
+  grid-area: auto;
+}
+
+form.sw25-official-sheet .languages-box {
+  height: auto;
+}
+
+/* Panel Headings & Buttons */
+form.sw25-official-sheet .paper-panel > h2 {
+  position: relative;
+  min-height: 34px;
+  margin: 0;
+  padding: 5px 40px 5px 12px;
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: 0.03em;
+}
+
+form.sw25-official-sheet .paper-panel > h2 > .panel-add {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  float: none;
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .paper-panel h3,
+form.sw25-official-sheet .spell-level-heading {
+  font-size: 14.5px;
+  line-height: 1.35;
+  padding: 5px 10px;
+}
+
+/* =========================================================
+   TAB 1: Overview & Abilities
+   ========================================================= */
+form.sw25-official-sheet .official-page-overview {
+  display: grid;
+  grid-template-columns: minmax(380px, 38fr) minmax(0, 62fr);
+  gap: 14px;
+  align-items: start;
+}
+
+form.sw25-official-sheet .overview-left-column,
+form.sw25-official-sheet .overview-right-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+form.sw25-official-sheet .logo-box {
+  height: 78px;
+  padding: 2px 12px;
+}
+
+form.sw25-official-sheet .portrait-frame {
+  flex: 0 0 auto;
+  height: 290px;
+}
+
+form.sw25-official-sheet .portrait-source-switch {
+  font-size: 12px;
+  padding: 4px 8px;
+  gap: 5px;
+}
+
+form.sw25-official-sheet .name-plaque {
+  width: 86%;
+  padding: 8px 14px;
+}
+
+form.sw25-official-sheet .name-plaque input {
+  font-size: 19px;
+  height: 34px;
+}
+
+form.sw25-official-sheet .overview-resources-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+form.sw25-official-sheet .hp-box,
+form.sw25-official-sheet .mp-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 6px 8px;
+}
+
+form.sw25-official-sheet .hp-box small {
+  margin-top: 4px;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.3;
+}
+
+form.sw25-official-sheet .death-check-button {
+  top: 5px;
+  right: 5px;
+  width: 28px;
+  height: 26px;
+  font-size: 13px;
+}
+
+form.sw25-official-sheet .resource-heart {
+  width: 184px;
+  height: 154px;
+}
+
+form.sw25-official-sheet .resource-heart-inner {
+  inset: 14px 18px 16px;
+}
+
+form.sw25-official-sheet .mp-crystal {
+  width: 188px;
+  height: 140px;
+}
+
+form.sw25-official-sheet .mp-crystal-inner {
+  inset: 12px 18px;
+  padding: 6px 16px 8px;
+}
+
+form.sw25-official-sheet .resource-title {
+  font-size: 20px;
+}
+
+form.sw25-official-sheet .resource-subtitle {
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+form.sw25-official-sheet .resource-value-line {
+  grid-template-columns: 54px 14px 54px !important;
+  gap: 4px !important;
+}
+
+form.sw25-official-sheet .resource-value-line .resource-current,
+form.sw25-official-sheet .resource-value-line .resource-max {
+  width: 54px !important;
+  height: 28px !important;
+  font-size: 19px !important;
+}
+
+form.sw25-official-sheet .resource-value-line .resource-divider {
+  font-size: 18px !important;
+  line-height: 28px !important;
+}
+
+form.sw25-official-sheet .resource-max-caption {
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+form.sw25-official-sheet .overview-resistance-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px;
+}
+
+form.sw25-official-sheet .overview-resistance-strip button {
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+
+form.sw25-official-sheet .overview-resistance-strip button strong {
+  font-size: 18px;
+}
+
+/* Class Panel */
+form.sw25-official-sheet .class-paper-list {
+  min-height: 140px;
+  padding: 4px 6px;
+}
+
+form.sw25-official-sheet .class-table-head,
+form.sw25-official-sheet .class-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.8fr) 72px 88px 66px 34px;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+}
+
+form.sw25-official-sheet .class-table-head {
+  font-size: 13px;
+  font-weight: 700;
+  border-bottom: 2px solid #4a453f;
+  background: rgba(70, 55, 40, 0.08);
+}
+
+form.sw25-official-sheet .class-table-head > span {
+  white-space: nowrap;
+  text-align: center;
+}
+
+form.sw25-official-sheet .class-table-head > span:first-child {
+  text-align: left;
+}
+
+form.sw25-official-sheet .class-row {
+  min-height: 36px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .class-row span {
+  font-size: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+form.sw25-official-sheet .class-row input {
+  width: 56px;
+  height: 28px;
+  margin: 0 auto;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .class-delete {
+  width: 28px;
+  height: 28px;
+  margin: 0 auto;
+}
+
+form.sw25-official-sheet .xp-strip {
+  padding: 8px 12px;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+form.sw25-official-sheet .xp-strip label {
+  font-size: 13.5px;
+  font-weight: 700;
+  text-transform: none;
+  gap: 8px;
+}
+
+form.sw25-official-sheet .xp-strip input {
+  width: 90px;
+  height: 28px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .xp-strip span {
+  font-size: 13.5px;
+  margin-right: 0;
+}
+
+form.sw25-official-sheet .automatic-feats {
+  padding: 8px 12px;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+form.sw25-official-sheet .adventurer-label {
+  margin-left: auto;
+  max-width: none;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+form.sw25-official-sheet .adventurer-orb {
+  margin-left: 0;
+  width: 46px;
+  height: 46px;
+  font-size: 20px;
+}
+
+/* Ability Score Box */
+form.sw25-official-sheet .ability-score-box {
+  padding-bottom: 10px;
+}
+
+form.sw25-official-sheet .ability-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 10px 10px;
+}
+
+form.sw25-official-sheet .base-diamond {
+  width: 74px;
+  height: 74px;
+  margin: 12px auto 14px;
+}
+
+form.sw25-official-sheet .base-diamond span {
+  width: 60px;
+  height: auto;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .base-diamond input {
+  width: 48px;
+  height: 24px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .ability-pair-official {
+  gap: 8px;
+}
+
+form.sw25-official-sheet .adjust-diamond {
+  width: 56px;
+  height: 56px;
+  margin: 10px auto 12px;
+}
+
+form.sw25-official-sheet .adjust-diamond span {
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+form.sw25-official-sheet .adjust-diamond input {
+  width: 38px;
+  height: 20px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .growth-box,
+form.sw25-official-sheet .temporary-box {
+  width: 92px;
+  max-width: 100%;
+  margin-top: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .growth-box span,
+form.sw25-official-sheet .temporary-box span {
+  display: block;
+  padding: 2px 4px 0;
+}
+
+form.sw25-official-sheet .growth-box input,
+form.sw25-official-sheet .temporary-box input {
+  height: 26px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .score-octagon {
+  width: 92px;
+  height: 84px;
+  margin-top: 6px;
+}
+
+form.sw25-official-sheet .score-octagon span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .score-octagon strong {
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+form.sw25-official-sheet .bonus-orb {
+  width: 66px;
+  height: 66px;
+  margin-top: -6px;
+}
+
+form.sw25-official-sheet .bonus-orb span {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .bonus-orb strong {
+  font-size: 18px;
+}
+
+/* =========================================================
+   TAB 2: Skills (2-Column Grid)
+   ========================================================= */
+form.sw25-official-sheet .official-page-skills {
+  display: block;
+}
+
+form.sw25-official-sheet .skills-box {
+  overflow: visible;
+}
+
+form.sw25-official-sheet .official-skill-groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 10px 12px 12px;
+  overflow: visible;
+}
+
+form.sw25-official-sheet .skill-column {
+  min-width: 0;
+  border: 1px solid rgba(91, 73, 54, 0.35);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+form.sw25-official-sheet .skill-head,
+form.sw25-official-sheet .skill-line {
+  display: grid;
+  grid-template-columns: minmax(120px, 1.35fr) 68px minmax(115px, 1fr) 48px 54px;
+  gap: 4px;
+  align-items: center;
+  padding: 0 6px;
+}
+
+form.sw25-official-sheet .skill-head {
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(70, 55, 40, 0.1);
+  border-bottom: 2px solid #555;
+}
+
+form.sw25-official-sheet .skill-head > span:not(:first-child),
+form.sw25-official-sheet .skill-line > span {
+  text-align: center;
+}
+
+form.sw25-official-sheet .skill-line {
+  min-height: 32px;
+  font-size: 14px;
+  border-bottom: 1px solid rgba(91, 73, 54, 0.3);
+}
+
+form.sw25-official-sheet .skill-line > * {
+  padding: 2px 3px;
+}
+
+form.sw25-official-sheet .skill-name-roll {
+  height: auto;
+  padding: 3px 2px;
+  font-size: 14.5px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+form.sw25-official-sheet .skill-line select {
+  height: 26px;
+  padding: 0 4px;
+  font-size: 13.5px;
+}
+
+form.sw25-official-sheet .skill-line > button:last-child {
+  position: static;
+  height: 26px;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+form.sw25-official-sheet .official-skill-groups h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 14.5px;
+  background: rgba(100, 95, 85, 0.12);
+}
+
+form.sw25-official-sheet .official-skill-groups h3 small {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .skill-footnote {
+  display: block;
+  padding: 8px 10px;
+  border-top: 1px solid #777;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-style: italic;
+}
+
+/* =========================================================
+   TAB 3: Combat & Armaments
+   ========================================================= */
+form.sw25-official-sheet .official-page-combat {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+form.sw25-official-sheet .combat-top-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+form.sw25-official-sheet .special-grid {
+  height: auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 8px;
+  padding: 10px;
+}
+
+form.sw25-official-sheet .special-grid label {
+  font-size: 13.5px;
+  gap: 4px;
+}
+
+form.sw25-official-sheet .special-grid input {
+  width: 60px;
+  height: 30px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .special-grid button {
+  min-height: 54px;
+  padding: 6px 8px;
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+
+form.sw25-official-sheet .special-grid button strong {
+  font-size: 18px;
+}
+
+form.sw25-official-sheet .special-grid .special-check-control {
+  grid-template-columns: minmax(0, 1fr) 64px;
+  gap: 6px;
+}
+
+form.sw25-official-sheet .special-grid .special-check-control > label {
+  width: 64px;
+  padding: 4px;
+}
+
+form.sw25-official-sheet .special-grid .special-check-control > label span {
+  font-size: 12.5px;
+}
+
+form.sw25-official-sheet .special-grid .special-check-control > label input {
+  width: 54px;
+  height: 28px;
+  font-size: 14.5px;
+}
+
+form.sw25-official-sheet .movement-track {
+  gap: 10px;
+  padding: 10px 12px 8px;
+}
+
+form.sw25-official-sheet .movement-track label {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .movement-track label small {
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+form.sw25-official-sheet .movement-track input {
+  height: 36px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .movement-box > input {
+  width: calc(100% - 24px);
+  margin: 0 12px 10px;
+  height: 32px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .offense-selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .offense-selector label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .offense-selector select {
+  min-width: 180px;
+  height: 30px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .offense-selector input {
+  width: 60px;
+  height: 30px;
+  font-size: 14.5px;
+  text-align: center;
+}
+
+form.sw25-official-sheet .offense-selector button {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .weapon-table {
+  overflow-x: auto;
+}
+
+form.sw25-official-sheet .weapon-table > .weapon-head,
+form.sw25-official-sheet .weapon-table > .combat-weapon-row {
+  grid-template-columns:
+    minmax(150px, 1.5fr)
+    58px 52px 56px 52px
+    repeat(10, minmax(34px, 1fr))
+    48px 68px 44px 44px !important;
+}
+
+form.sw25-official-sheet .weapon-table > .weapon-head {
+  font-size: 12.5px;
+  min-height: 32px;
+}
+
+form.sw25-official-sheet .weapon-table > .combat-weapon-row {
+  font-size: 14px;
+  min-height: 34px;
+}
+
+form.sw25-official-sheet .weapon-table .power-result-heading {
+  font-size: 13px;
+}
+
+form.sw25-official-sheet .weapon-table .power-result {
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .weapon-table > .combat-weapon-row > button[data-action="roll-weapon"] {
+  min-height: 28px;
+}
+
+form.sw25-official-sheet .weapons-box .weapon-list {
+  padding: 6px 8px;
+}
+
+form.sw25-official-sheet .weapons-box .weapon-row {
+  grid-template-columns: minmax(180px, 1.8fr) 74px 66px 66px 66px 58px 78px 74px;
+  min-height: 34px;
+  padding: 2px 6px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .weapons-box .weapon-head {
+  font-size: 13px;
+  min-height: 30px;
+}
+
+form.sw25-official-sheet .weapons-box .weapon-actions button {
+  width: 28px;
+  height: 26px;
+}
+
+form.sw25-official-sheet .combat-bottom-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+form.sw25-official-sheet .evasion-builder {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  white-space: normal;
+  padding: 8px 10px;
+}
+
+form.sw25-official-sheet .evasion-builder label,
+form.sw25-official-sheet .evasion-builder span {
+  font-size: 13.5px;
+  gap: 6px;
+}
+
+form.sw25-official-sheet .evasion-builder select {
+  min-width: 150px;
+  height: 30px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .evasion-builder input {
+  width: 58px;
+  height: 30px;
+  font-size: 14.5px;
+}
+
+form.sw25-official-sheet .defense-table .def-head,
+form.sw25-official-sheet .defense-table > .armour-entry {
+  grid-template-columns: minmax(140px, 1fr) 48px 50px 50px 50px 54px 36px !important;
+  min-height: 34px;
+}
+
+form.sw25-official-sheet .defense-table .def-head {
+  font-size: 12.5px;
+}
+
+form.sw25-official-sheet .defense-table > .armour-entry {
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .armour-name-cell small {
+  font-size: 12px;
+}
+
+form.sw25-official-sheet .defense-totals {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 14.5px;
+}
+
+form.sw25-official-sheet .resistance-strip {
+  padding: 8px 10px;
+  gap: 8px;
+}
+
+form.sw25-official-sheet .resistance-strip button {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 5px 8px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .feat-list {
+  padding: 6px 8px;
+}
+
+form.sw25-official-sheet .feat-row {
+  grid-template-columns: minmax(130px, 1.2fr) minmax(95px, 1fr) minmax(70px, 0.7fr) 88px;
+  min-height: 34px;
+  padding: 2px 4px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .feat-head {
+  font-size: 13px;
+  min-height: 30px;
+}
+
+form.sw25-official-sheet .feat-prerequisite,
+form.sw25-official-sheet .feat-use {
+  font-size: 13.5px;
+}
+
+form.sw25-official-sheet .feat-actions button {
+  width: 28px;
+  height: 26px;
+}
+
+form.sw25-official-sheet .feat-details {
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 8px 10px;
+}
+
+form.sw25-official-sheet .feat-details strong {
+  font-size: 13px;
+}
+
+form.sw25-official-sheet .feat-details small {
+  font-size: 12px;
+}
+
+form.sw25-official-sheet .page-two-magic-power {
+  padding: 8px 12px;
+  gap: 10px;
+}
+
+form.sw25-official-sheet .page-two-magic-power select {
+  max-width: 280px;
+  height: 32px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .page-two-magic-power .magic-power-roll {
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 14px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .magic-box .magic-list {
+  padding: 4px 10px 10px;
+  max-height: 320px;
+}
+
+form.sw25-official-sheet .magic-list > div {
+  grid-template-columns: minmax(180px, 1fr) 78px 86px 80px;
+  min-height: 34px;
+  gap: 8px;
+  padding: 2px 6px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .magic-list button[data-action="cast-spell"] {
+  height: 28px;
+  padding: 2px 10px;
+  font-size: 13.5px;
+}
+
+/* =========================================================
+   TAB 4: Inventory & Accessories
+   ========================================================= */
+form.sw25-official-sheet .official-page-inventory {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+form.sw25-official-sheet .inventory-box .inventory-lines {
+  padding: 6px 10px;
+  min-height: 150px;
+  max-height: 340px;
+}
+
+form.sw25-official-sheet .inventory-lines > div {
+  grid-template-columns: minmax(0, 1fr) auto auto 66px;
+  gap: 8px;
+  min-height: 34px;
+  padding: 3px 4px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .inventory-lines.consumable-lines > div {
+  grid-template-columns: minmax(0, 1fr) 64px 66px;
+}
+
+form.sw25-official-sheet .consumable-lines input {
+  width: 58px;
+  height: 28px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .inventory-actions button {
+  width: 28px;
+  height: 26px;
+}
+
+form.sw25-official-sheet .inventory-box h3 {
+  margin: 4px 0 0;
+  padding: 5px 10px;
+}
+
+form.sw25-official-sheet .money-line {
+  padding: 8px 12px;
+  font-size: 14.5px;
+}
+
+form.sw25-official-sheet .money-line input {
+  height: 32px;
+  font-size: 14.5px;
+}
+
+form.sw25-official-sheet .accessory-table > div,
+form.sw25-official-sheet .accessory-table label {
+  grid-template-columns: 112px 1fr;
+  min-height: 38px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .accessory-table > div {
+  font-size: 13px;
+  background: rgba(70, 55, 40, 0.08);
+}
+
+form.sw25-official-sheet .accessory-table span,
+form.sw25-official-sheet .accessory-table strong {
+  padding: 6px 10px;
+}
+
+form.sw25-official-sheet .accessory-table input {
+  height: 32px;
+  padding: 2px 10px;
+  font-size: 14px;
+}
+
+/* =========================================================
+   TAB 5: Biography & Daily Life
+   ========================================================= */
+form.sw25-official-sheet .official-page-biography {
+  display: grid;
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  gap: 14px;
+  align-items: start;
+}
+
+form.sw25-official-sheet .biography-right-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+form.sw25-official-sheet .biography-box {
+  padding-bottom: 10px;
+}
+
+form.sw25-official-sheet .biography-box > label {
+  padding: 6px 12px;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+form.sw25-official-sheet .bio-triple,
+form.sw25-official-sheet .bio-double {
+  gap: 10px;
+  padding: 6px 12px;
+}
+
+form.sw25-official-sheet .bio-triple label,
+form.sw25-official-sheet .bio-double label,
+form.sw25-official-sheet .soulscar-mini {
+  font-size: 13.5px;
+  font-weight: 700;
+  gap: 4px;
+}
+
+form.sw25-official-sheet .biography-box input {
+  height: 30px;
+  font-size: 14.5px;
+}
+
+form.sw25-official-sheet .soulscar-mini .soulscar-circle {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+}
+
+form.sw25-official-sheet .biography-box textarea {
+  width: calc(100% - 24px);
+  min-height: 290px;
+  height: 310px;
+  margin: 8px 12px 6px;
+  padding: 8px 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+form.sw25-official-sheet .racial-ability-list {
+  padding: 6px 8px;
+}
+
+form.sw25-official-sheet .additional-row {
+  grid-template-columns: minmax(0, 1fr) 64px;
+  min-height: 34px;
+  padding: 2px 4px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .racial-ability-actions button {
+  width: 28px;
+  height: 26px;
+}
+
+form.sw25-official-sheet .languages-box .language-head,
+form.sw25-official-sheet .languages-box .language-line {
+  grid-template-columns: minmax(0, 1fr) 56px 56px 32px !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+
+form.sw25-official-sheet .languages-box .language-head {
+  min-height: 30px;
+  font-size: 13px;
+}
+
+form.sw25-official-sheet .languages-box .language-line {
+  min-height: 34px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .languages-box .language-line > input.language-talk-column,
+form.sw25-official-sheet .languages-box .language-line > input.language-read-column {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  max-width: 18px !important;
+}
+
+form.sw25-official-sheet .work-skills-list {
+  padding: 6px 8px;
+}
+
+form.sw25-official-sheet .work-skill-header {
+  grid-template-columns: minmax(110px, 1fr) 76px 94px 30px 30px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 2px 4px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .work-skill-header label {
+  font-size: 13px;
+  gap: 4px;
+}
+
+form.sw25-official-sheet .work-skill-header input {
+  width: 48px;
+  height: 28px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .work-skill-header > button:not(.paper-link),
+form.sw25-official-sheet .work-check-row > button:not(.paper-link) {
+  width: 28px;
+  height: 26px;
+}
+
+form.sw25-official-sheet .work-skill-details > label,
+form.sw25-official-sheet .work-check-details > label {
+  grid-template-columns: 76px 1fr;
+  font-size: 13.5px;
+  gap: 6px;
+}
+
+form.sw25-official-sheet .work-check-row {
+  grid-template-columns: minmax(90px, 1fr) 76px 118px 30px 30px;
+  min-height: 34px;
+  gap: 4px;
+  padding: 2px 4px;
+  font-size: 13.5px;
+}
+
+form.sw25-official-sheet .work-check-row input,
+form.sw25-official-sheet .work-check-row select {
+  height: 28px;
+  font-size: 13.5px;
+}
+
+/* =========================================================
+   Dynamic Class Tabs
+   ========================================================= */
+form.sw25-official-sheet .class-feature-page {
+  grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+  gap: 14px;
+}
+
+form.sw25-official-sheet .class-feature-box > h2 {
+  padding-right: 108px;
+}
+
+form.sw25-official-sheet .class-feature-heading-actions {
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  gap: 4px;
+}
+
+form.sw25-official-sheet .class-feature-heading-actions .panel-add {
+  position: static;
+  transform: none;
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
+}
+
+form.sw25-official-sheet .class-feature-head,
+form.sw25-official-sheet .class-feature-row {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(84px, 0.5fr) 104px;
+}
+
+form.sw25-official-sheet .class-feature-head {
+  font-size: 13px;
+  min-height: 32px;
+}
+
+form.sw25-official-sheet .class-feature-row {
+  font-size: 14px;
+  min-height: 36px;
+}
+
+form.sw25-official-sheet .class-feature-actions button {
+  width: 30px;
+  height: 28px;
+}
+
+form.sw25-official-sheet .class-casting-summary,
+form.sw25-official-sheet .class-resource-summary,
+form.sw25-official-sheet .alchemist-card-summary {
+  padding: 46px 14px 14px;
+  font-size: 14.5px;
+}
+
+form.sw25-official-sheet .class-casting-summary .magic-power-roll,
+form.sw25-official-sheet .class-resource-summary .resource-mini-button {
+  min-height: 32px;
+  height: 32px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .class-resource-summary input {
+  width: 64px;
+  height: 30px;
+  font-size: 15px;
+}
+
+form.sw25-official-sheet .material-card-head {
+  font-size: 13.5px;
+}
+
+form.sw25-official-sheet .material-card-row {
+  font-size: 14px;
+}
+
+form.sw25-official-sheet .material-card-row input {
+  height: 30px;
+  font-size: 14.5px;
+}
+
+/* =========================================================
+   Adventurer Theme Overrides for New 5-Tab Pages
+   ========================================================= */
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-overview,
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-skills,
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-inventory,
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-biography {
+  background: linear-gradient(rgba(246, 247, 239, 0.42), rgba(246, 247, 239, 0.32)), url("../assets/adventurer-sheet-background.png") center bottom / 100% auto no-repeat, #f6f7ef;
+}
+
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-combat {
+  background: linear-gradient(rgba(246, 247, 239, 0.42), rgba(246, 247, 239, 0.32)), url("../assets/adventurer-page-two-background.webp") center bottom / 100% auto no-repeat, #f6f7ef;
+}
+
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-overview .portrait-column {
+  background: rgba(246, 247, 239, 0.66);
+  border-right: 3px double #363330;
+  border-left: 3px double #363330;
+  border-top: 10px solid #214f3b;
+  box-shadow: 0 5px 9px rgba(20, 43, 31, 0.28);
+  backdrop-filter: blur(1px);
+}
+
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-overview .class-box,
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-biography .biography-box,
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-skills .skills-box {
+  border-top: 10px solid #214f3b;
+  box-shadow: 0 5px 9px rgba(20, 43, 31, 0.28);
+}
+
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-overview .class-box > h2,
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-biography .biography-box > h2,
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-skills .skills-box > h2 {
+  background-color: rgba(33, 79, 59, 0.88);
+  color: #f1f5ea;
+  border-bottom-color: #173a2c;
+  text-shadow: 0 1px 1px #10281e;
+}
+
+form.sw25-official-sheet.sw25-theme-adventurer .official-page-overview .class-box > h2 .panel-add {
+  color: #f1f5ea;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+form.sw25-official-sheet.sw25-theme-adventurer .skill-column {
+  background: rgba(250, 250, 241, 0.55);
+}
+
+form.sw25-official-sheet.sw25-theme-adventurer .overview-resistance-strip button {
+  background-color: rgba(245, 240, 229, 0.64);
+}

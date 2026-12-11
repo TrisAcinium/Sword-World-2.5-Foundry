@@ -21,6 +21,11 @@
     "Sheet": {
       "PageOne": "第一頁",
       "PageTwo": "第二頁",
+      "TabOverview": "總覽與能力",
+      "TabSkills": "行為判定",
+      "TabCombat": "戰鬥與武裝",
+      "TabInventory": "裝備與道具",
+      "TabBiography": "背景與生活",
       "Style": "樣式",
       "StylePaper": "紙張",
       "StyleAdventurer": "冒險者",
