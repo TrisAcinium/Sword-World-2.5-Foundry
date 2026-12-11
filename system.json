@@ -30,7 +30,7 @@
       "path": "lang/en.json"
     },
     {
-      "lang": "zh-tw,
+      "lang": "zh-tw",
       "name": "正體中文",
       "path": "lang/zh-TW.json"
     }
