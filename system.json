@@ -23,6 +23,18 @@
       "src": "styles/sw25.css"
     }
   ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "zh-TW",
+      "name": "繁體中文",
+      "path": "lang/zh-TW.json"
+    }
+  ],
   "documentTypes": {
     "Actor": {
       "character": {

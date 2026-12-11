@@ -9,6 +9,9 @@ import { recoveryPowerTableHTML } from "../rules/recovery-items.mjs";
 import { characterHPMaximum } from "../rules/resources.mjs";
 import { featureDefenseModifier } from "../rules/feature-defense.mjs";
 
+const localize = (key, fallback = key) => game?.i18n?.localize?.(key) ?? fallback;
+const format = (key, data, fallback = key) => game?.i18n?.format?.(key, data) ?? fallback;
+
 export class SW25ActorSheet extends ActorSheet {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
@@ -42,7 +45,9 @@ export class SW25ActorSheet extends ActorSheet {
       ? String(this.actor.prototypeToken?.texture?.src || this.actor.img)
       : String(this.actor.img);
     context.profileImagePath = context.usingTokenImage ? "prototypeToken.texture.src" : "img";
-    context.profileImageLabel = context.usingTokenImage ? "Token" : "Portrait";
+    context.profileImageLabel = context.usingTokenImage
+      ? localize("SW25.Portrait.Token", "Token")
+      : localize("SW25.Portrait.Portrait", "Portrait");
 
     const soulscars = Number(this.actor.system.soulscars ?? 0);
     context.soulscarCircles = Array.from({ length: 5 }, (_, index) => ({
@@ -76,7 +81,7 @@ export class SW25ActorSheet extends ActorSheet {
       }
       return [...levels.entries()]
         .sort(([a], [b]) => a - b)
-        .map(([level, items]) => ({ level, label:`Level ${level}`, items }));
+        .map(([level, items]) => ({ level, label: format("SW25.Common.LevelValue", { level }, `Level ${level}`), items }));
     };
     context.favouriteSpellLevels = groupSpellsByLevel(context.favouriteSpells);
     context.equipment = byType("equipment");
@@ -130,22 +135,34 @@ export class SW25ActorSheet extends ActorSheet {
       B: [0, 500, 1500, 2500, 4000, 5500, 7500, 10000, 13000, 17000, 22000, 28000, 35500, 44500, 55000, 67000, 80500, 105500]
     };
 
+    const classTypeLabels = {
+      warrior: localize("SW25.Class.Types.Warrior", "Warrior"),
+      wizard: localize("SW25.Class.Types.Wizard", "Wizard"),
+      other: localize("SW25.Class.Types.Other", "Other")
+    };
     for (const item of context.classes) {
       const category = String(item.system.category ?? "A").toUpperCase() === "B" ? "B" : "A";
       const level = Math.max(0, Math.min(17, Number(item.system.level ?? 0)));
       item.xpCost = xpCosts[category][level] ?? 0;
       item.displayClassType = classTypeForName(item.name) || String(item.system.classType ?? "").replace(/-type Class/i, "").trim() || "Other";
+      item.displayClassTypeLabel = classTypeLabels[item.displayClassType.toLowerCase()] || item.displayClassType;
     }
 
     const featureSections = {
-      alchemist: [{ key: "evocation", label: "Evocations", prefix: "evocation:" }],
-      bard: [{ key: "spellsong", label: "Spellsongs", prefix: "spellsong:" }, { key: "finale", label: "Finales", prefix: "finale:" }],
-      "dark hunter": [{ key: "weaving", label: "Essence Weavings", prefix: "weaving:" }],
-      enhancer: [{ key: "technique", label: "Techniques", prefix: "technique:" }],
-      geomancer: [{ key: "aspect", label: "Aspects", prefix: "aspect:" }],
-      heritor: [{ key: "infusion", label: "Infusions", prefix: "infusion:" }],
-      rider: [{ key: "stunt", label: "Stunts", prefix: "stunt:" }],
-      tactician: [{ key: "stratagem", label: "Stratagems", prefix: "stratagem:" }, { key: "maneuver", label: "Maneuvers", prefix: "maneuver:" }]
+      alchemist: [{ key: "evocation", label: localize("SW25.ClassTab.Sections.Evocations", "Evocations"), prefix: "evocation:" }],
+      bard: [
+        { key: "spellsong", label: localize("SW25.ClassTab.Sections.Spellsongs", "Spellsongs"), prefix: "spellsong:" },
+        { key: "finale", label: localize("SW25.ClassTab.Sections.Finales", "Finales"), prefix: "finale:" }
+      ],
+      "dark hunter": [{ key: "weaving", label: localize("SW25.ClassTab.Sections.EssenceWeavings", "Essence Weavings"), prefix: "weaving:" }],
+      enhancer: [{ key: "technique", label: localize("SW25.ClassTab.Sections.Techniques", "Techniques"), prefix: "technique:" }],
+      geomancer: [{ key: "aspect", label: localize("SW25.ClassTab.Sections.Aspects", "Aspects"), prefix: "aspect:" }],
+      heritor: [{ key: "infusion", label: localize("SW25.ClassTab.Sections.Infusions", "Infusions"), prefix: "infusion:" }],
+      rider: [{ key: "stunt", label: localize("SW25.ClassTab.Sections.Stunts", "Stunts"), prefix: "stunt:" }],
+      tactician: [
+        { key: "stratagem", label: localize("SW25.ClassTab.Sections.Stratagems", "Stratagems"), prefix: "stratagem:" },
+        { key: "maneuver", label: localize("SW25.ClassTab.Sections.Maneuvers", "Maneuvers"), prefix: "maneuver:" }
+      ]
     };
     const excludedOtherTabs = new Set(["ranger", "sage", "scout"]);
     const importedFeatures = [...context.spells, ...context.classAbilities];
@@ -154,8 +171,8 @@ export class SW25ActorSheet extends ActorSheet {
       const nameKey = displayName.trim().toLowerCase();
       const type = String(classItem.displayClassType).trim().toLowerCase();
       if (type === "warrior" || (type === "other" && excludedOtherTabs.has(nameKey))) return [];
-      let sections = type === "wizard" ? [{ key: "spell", label: "Spells", prefix: "spell:" }] : featureSections[nameKey];
-      if (!sections && type === "other") sections = [{ key: "ability", label: "Class Abilities", prefix: "" }];
+      let sections = type === "wizard" ? [{ key: "spell", label: localize("SW25.ClassTab.Sections.Spells", "Spells"), prefix: "spell:" }] : featureSections[nameKey];
+      if (!sections && type === "other") sections = [{ key: "ability", label: localize("SW25.ClassTab.Sections.ClassAbilities", "Class Abilities"), prefix: "" }];
       if (!sections) return [];
       return [{
         id: `class-${classItem.id}`,
@@ -172,7 +189,7 @@ export class SW25ActorSheet extends ActorSheet {
           ).map(item => {
             const featureType = String(item.system.featureType || "").toLowerCase();
             const edgeCost = String(item.system.metadata || "").match(/(?:^|\n)Edge Cost:\s*([^\n]+)/i)?.[1]?.trim();
-            item.classFeatureCost = ["stratagem", "maneuver"].includes(featureType) ? (edgeCost || item.system.cost || "None") : item.system.cost;
+            item.classFeatureCost = ["stratagem", "maneuver"].includes(featureType) ? (edgeCost || item.system.cost || localize("SW25.Common.None", "None")) : item.system.cost;
             return item;
           })
         }))
@@ -224,20 +241,23 @@ export class SW25ActorSheet extends ActorSheet {
       sage: classLevel("Sage")
     };
 
-    context.classChoices = context.classes.map(item => ({ value: item.id, label: `${item.sheetDisplayName || item.name} (Lv ${Number(item.system.level ?? 0)})` }));
+    context.classChoices = context.classes.map(item => ({
+      value: item.id,
+      label: format("SW25.Common.ClassOption", { name: item.sheetDisplayName || item.name, level: Number(item.system.level ?? 0) }, `${item.sheetDisplayName || item.name} (Lv ${Number(item.system.level ?? 0)})`)
+    }));
     context.defenseClassChoices = context.classChoices.map(c => ({...c, selected:c.value === String(system.combat?.defenseClassId ?? "")}));
     context.offenseClassChoices = context.classes
       .filter(isWarriorClass)
       .map(item => ({
         value: item.id,
-        label: `${item.name} (Lv ${Number(item.system.level ?? 0)})`,
+        label: format("SW25.Common.ClassOption", { name: item.name, level: Number(item.system.level ?? 0) }, `${item.name} (Lv ${Number(item.system.level ?? 0)})`),
         selected: item.id === String(system.combat?.offenseClassId ?? "")
       }));
     const wizardClasses = context.classes.filter(item => String(item.displayClassType || item.system.classType || "").toLowerCase().includes("wizard"));
     const selectedMagicClassId = String(system.combat?.magicClassId || wizardClasses[0]?.id || "");
     context.magicClassChoices = wizardClasses.map(item => ({
       value: item.id,
-      label: `${item.name} (Lv ${Number(item.system.level ?? 0)})`,
+      label: format("SW25.Common.ClassOption", { name: item.name, level: Number(item.system.level ?? 0) }, `${item.name} (Lv ${Number(item.system.level ?? 0)})`),
       selected: item.id === selectedMagicClassId
     }));
     const selectedClassLevel = id => Number(this.actor.items.get(id)?.system.level ?? 0);
@@ -299,10 +319,16 @@ export class SW25ActorSheet extends ActorSheet {
       tab.isTactician = nameKey === "tactician";
       tab.mentalPower = tab.classLevel + bonuses.spirit;
       if (tab.isAlchemist) {
-        const colors = ["red", "green", "blue", "white", "gold"];
+        const colors = [
+          ["red", localize("SW25.ClassTab.Colors.Red", "Red")],
+          ["green", localize("SW25.ClassTab.Colors.Green", "Green")],
+          ["blue", localize("SW25.ClassTab.Colors.Blue", "Blue")],
+          ["white", localize("SW25.ClassTab.Colors.White", "White")],
+          ["gold", localize("SW25.ClassTab.Colors.Gold", "Gold")]
+        ];
         const ranks = [["b", "B"], ["a", "A"], ["s", "S"], ["ss", "SS"]];
-        tab.materialCardRows = colors.map(color => ({
-          label: color[0].toUpperCase() + color.slice(1),
+        tab.materialCardRows = colors.map(([color, label]) => ({
+          label,
           cells: ranks.map(([rankKey, rankLabel]) => ({
             rankLabel,
             path: `system.classResources.alchemist.cards.${color}.${rankKey}`,
@@ -312,22 +338,30 @@ export class SW25ActorSheet extends ActorSheet {
       }
     }
     context.accessoryRows = [
-      ["head","Head"],["face","Face"],["ears","Ears"],["neck","Neck"],["back","Back"],
-      ["rightHand","Right Hand"],["leftHand","Left Hand"],["waist","Waist"],["feet","Feet"],["other","Other"]
+      ["head", localize("SW25.Accessories.Slots.Head", "Head")],
+      ["face", localize("SW25.Accessories.Slots.Face", "Face")],
+      ["ears", localize("SW25.Accessories.Slots.Ears", "Ears")],
+      ["neck", localize("SW25.Accessories.Slots.Neck", "Neck")],
+      ["back", localize("SW25.Accessories.Slots.Back", "Back")],
+      ["rightHand", localize("SW25.Accessories.Slots.RightHand", "Right Hand")],
+      ["leftHand", localize("SW25.Accessories.Slots.LeftHand", "Left Hand")],
+      ["waist", localize("SW25.Accessories.Slots.Waist", "Waist")],
+      ["feet", localize("SW25.Accessories.Slots.Feet", "Feet")],
+      ["other", localize("SW25.Accessories.Slots.Other", "Other")]
     ].map(([key,label])=>({key,label,value:system.accessories?.[key] ?? ""}));
 
     context.officialAbilities = [
-      { group: "Skill", baseKey: "skill", base: Number(base.skill ?? 0), abilities: [
-        { key: "a", name: "Dexterity", score: abilities.dexterity, bonus: bonuses.dexterity, growth: Number(adj.a?.growth ?? 0), correction: Number(adj.a?.correction ?? 0), temporary: Number(adj.a?.temporary ?? 0) },
-        { key: "b", name: "Agility", score: abilities.agility, bonus: bonuses.agility, growth: Number(adj.b?.growth ?? 0), correction: Number(adj.b?.correction ?? 0), temporary: Number(adj.b?.temporary ?? 0) }
+      { group: localize("SW25.Abilities.Groups.Skill", "Skill"), baseKey: "skill", base: Number(base.skill ?? 0), abilities: [
+        { key: "a", name: localize("SW25.Abilities.Names.Dexterity", "Dexterity"), score: abilities.dexterity, bonus: bonuses.dexterity, growth: Number(adj.a?.growth ?? 0), correction: Number(adj.a?.correction ?? 0), temporary: Number(adj.a?.temporary ?? 0) },
+        { key: "b", name: localize("SW25.Abilities.Names.Agility", "Agility"), score: abilities.agility, bonus: bonuses.agility, growth: Number(adj.b?.growth ?? 0), correction: Number(adj.b?.correction ?? 0), temporary: Number(adj.b?.temporary ?? 0) }
       ]},
-      { group: "Body", baseKey: "body", base: Number(base.body ?? 0), abilities: [
-        { key: "c", name: "Strength", score: abilities.strength, bonus: bonuses.strength, growth: Number(adj.c?.growth ?? 0), correction: Number(adj.c?.correction ?? 0), temporary: Number(adj.c?.temporary ?? 0) },
-        { key: "d", name: "Vitality", score: abilities.vitality, bonus: bonuses.vitality, growth: Number(adj.d?.growth ?? 0), correction: Number(adj.d?.correction ?? 0), temporary: Number(adj.d?.temporary ?? 0) }
+      { group: localize("SW25.Abilities.Groups.Body", "Body"), baseKey: "body", base: Number(base.body ?? 0), abilities: [
+        { key: "c", name: localize("SW25.Abilities.Names.Strength", "Strength"), score: abilities.strength, bonus: bonuses.strength, growth: Number(adj.c?.growth ?? 0), correction: Number(adj.c?.correction ?? 0), temporary: Number(adj.c?.temporary ?? 0) },
+        { key: "d", name: localize("SW25.Abilities.Names.Vitality", "Vitality"), score: abilities.vitality, bonus: bonuses.vitality, growth: Number(adj.d?.growth ?? 0), correction: Number(adj.d?.correction ?? 0), temporary: Number(adj.d?.temporary ?? 0) }
       ]},
-      { group: "Mind", baseKey: "mind", base: Number(base.mind ?? 0), abilities: [
-        { key: "e", name: "Intelligence", score: abilities.intelligence, bonus: bonuses.intelligence, growth: Number(adj.e?.growth ?? 0), correction: Number(adj.e?.correction ?? 0), temporary: Number(adj.e?.temporary ?? 0) },
-        { key: "f", name: "Spirit", score: abilities.spirit, bonus: bonuses.spirit, growth: Number(adj.f?.growth ?? 0), correction: Number(adj.f?.correction ?? 0), temporary: Number(adj.f?.temporary ?? 0) }
+      { group: localize("SW25.Abilities.Groups.Mind", "Mind"), baseKey: "mind", base: Number(base.mind ?? 0), abilities: [
+        { key: "e", name: localize("SW25.Abilities.Names.Intelligence", "Intelligence"), score: abilities.intelligence, bonus: bonuses.intelligence, growth: Number(adj.e?.growth ?? 0), correction: Number(adj.e?.correction ?? 0), temporary: Number(adj.e?.temporary ?? 0) },
+        { key: "f", name: localize("SW25.Abilities.Names.Spirit", "Spirit"), score: abilities.spirit, bonus: bonuses.spirit, growth: Number(adj.f?.growth ?? 0), correction: Number(adj.f?.correction ?? 0), temporary: Number(adj.f?.temporary ?? 0) }
       ]}
     ];
 
@@ -360,6 +394,14 @@ export class SW25ActorSheet extends ActorSheet {
     context.automaticFailureCount = automaticFailures.length
       ? Math.max(Number(system.automaticFailureCount ?? 0) || 0, legacyAutomaticFailureCount)
       : Number(system.automaticFailureCount ?? 0) || 0;
+    const abilityLabels = {
+      dexterity: localize("SW25.Abilities.Names.Dexterity", "Dexterity"),
+      agility: localize("SW25.Abilities.Names.Agility", "Agility"),
+      strength: localize("SW25.Abilities.Names.Strength", "Strength"),
+      vitality: localize("SW25.Abilities.Names.Vitality", "Vitality"),
+      intelligence: localize("SW25.Abilities.Names.Intelligence", "Intelligence"),
+      spirit: localize("SW25.Abilities.Names.Spirit", "Spirit")
+    };
     const workSkills = Array.isArray(system.workSkills) ? system.workSkills : [];
     context.workSkills = workSkills.map((skill, skillIndex) => ({
       ...skill,
@@ -371,12 +413,62 @@ export class SW25ActorSheet extends ActorSheet {
         expanded: this._expandedWorkChecks?.has(`${skill.id}:${check.id}`),
         abilityOptions: ["dexterity", "agility", "strength", "vitality", "intelligence", "spirit"].map(ability => ({
           value: ability,
-          label: `${ability[0].toUpperCase() + ability.slice(1)} (${Number(bonuses[ability] ?? 0) >= 0 ? "+" : ""}${Number(bonuses[ability] ?? 0)})`,
+          label: `${abilityLabels[ability]} (${Number(bonuses[ability] ?? 0) >= 0 ? "+" : ""}${Number(bonuses[ability] ?? 0)})`,
           selected: ability === check.ability
         }))
       }))
     }));
 
+    const skillTimeLabels = {
+      "Instant": localize("SW25.Skills.Times.Instant", "Instant"),
+      "10 sec": localize("SW25.Skills.Times.10sec", "10 sec"),
+      "1 min": localize("SW25.Skills.Times.1min", "1 min"),
+      "10 min": localize("SW25.Skills.Times.10min", "10 min"),
+      "1 hour": localize("SW25.Skills.Times.1hour", "1 hour")
+    };
+    const skillNameKeyMap = {
+      "Concealment": "SW25.Skills.Names.Concealment",
+      "Disable": "SW25.Skills.Names.Disable",
+      "Disable*": "SW25.Skills.Names.DisableStar",
+      "Disguise": "SW25.Skills.Names.Disguise",
+      "First Aid": "SW25.Skills.Names.FirstAid",
+      "Pickpocket": "SW25.Skills.Names.Pickpocket",
+      "Set Trap": "SW25.Skills.Names.SetTrap",
+      "Set Trap*": "SW25.Skills.Names.SetTrapStar",
+      "Acrobatics": "SW25.Skills.Names.Acrobatics",
+      "Climb": "SW25.Skills.Names.Climb",
+      "Follow": "SW25.Skills.Names.Follow",
+      "Stealth": "SW25.Skills.Names.Stealth",
+      "Jump": "SW25.Skills.Names.Jump",
+      "Ride": "SW25.Skills.Names.Ride",
+      "Swim": "SW25.Skills.Names.Swim",
+      "Swim (Combat)": "SW25.Skills.Names.SwimCombat",
+      "Tumble": "SW25.Skills.Names.Tumble",
+      "Strength": "SW25.Skills.Names.Strength",
+      "Appraisal": "SW25.Skills.Names.Appraisal",
+      "Archaeology": "SW25.Skills.Names.Archaeology",
+      "Cartography": "SW25.Skills.Names.Cartography",
+      "Cartography*": "SW25.Skills.Names.CartographyStar",
+      "Evade Trap": "SW25.Skills.Names.EvadeTrap",
+      "Evade Trap*": "SW25.Skills.Names.EvadeTrapStar",
+      "Evocation": "SW25.Skills.Names.Evocation",
+      "Herbology": "SW25.Skills.Names.Herbology",
+      "Insight": "SW25.Skills.Names.Insight",
+      "Investigation": "SW25.Skills.Names.Investigation",
+      "Knowledge": "SW25.Skills.Names.Knowledge",
+      "Listen": "SW25.Skills.Names.Listen",
+      "Medicine": "SW25.Skills.Names.Medicine",
+      "Perception": "SW25.Skills.Names.Perception",
+      "Perception*": "SW25.Skills.Names.PerceptionStar",
+      "Reference": "SW25.Skills.Names.Reference",
+      "Search": "SW25.Skills.Names.Search",
+      "Search*": "SW25.Skills.Names.SearchStar",
+      "Sense Danger": "SW25.Skills.Names.SenseDanger",
+      "Track": "SW25.Skills.Names.Track",
+      "Weakness": "SW25.Skills.Names.Weakness",
+      "Weather": "SW25.Skills.Names.Weather",
+      "Performance": "SW25.Skills.Names.Performance"
+    };
     const genericSkill = (name, time, ability, fixedClassName = "", fixedLevel = "", displayName = name) => {
       const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + ability;
       const savedClassId = system.skillClasses?.[key];
@@ -384,9 +476,20 @@ export class SW25ActorSheet extends ActorSheet {
       const workSkillId = classId.startsWith("work:") ? classId.slice(5) : "";
       const workSkill = workSkillId ? workSkills.find(skill => skill.id === workSkillId) : null;
       const level = workSkill ? Number(workSkill.level ?? 0) : (classId === "adventurer" ? context.calculated.adventurerLevel : selectedClassLevel(classId));
-      const options = [{value:"",label:"—",selected:!classId},{value:"adventurer",label:"Adventurer",selected:classId==="adventurer"}, ...context.classes.map(item=>({value:item.id,label:item.name,selected:item.id===classId})), ...workSkills.map(skill=>({value:`work:${skill.id}`,label:`Work: ${skill.name}`,selected:`work:${skill.id}`===classId}))];
+      const options = [
+        { value: "", label: "—", selected: !classId },
+        { value: "adventurer", label: localize("SW25.Skills.Adventurer", "Adventurer"), selected: classId === "adventurer" },
+        ...context.classes.map(item => ({ value: item.id, label: item.name, selected: item.id === classId })),
+        ...workSkills.map(skill => ({
+          value: `work:${skill.id}`,
+          label: format("SW25.Skills.WorkPrefix", { name: skill.name }, `Work: ${skill.name}`),
+          selected: `work:${skill.id}` === classId
+        }))
+      ];
       const effectiveLevel = savedClassId !== undefined ? level : (fixedLevel || level);
-      return { name: displayName, time, ability, key, classId, level: effectiveLevel, mod: Number(bonuses[ability] ?? 0) + Number(effectiveLevel), options };
+      const localizedName = skillNameKeyMap[displayName] ? localize(skillNameKeyMap[displayName], displayName) : displayName;
+      const localizedTime = skillTimeLabels[time] ?? time;
+      return { name: localizedName, time: localizedTime, ability, key, classId, level: effectiveLevel, mod: Number(bonuses[ability] ?? 0) + Number(effectiveLevel), options };
     };
     context.skillsByAbility = {
       dexterity: [
