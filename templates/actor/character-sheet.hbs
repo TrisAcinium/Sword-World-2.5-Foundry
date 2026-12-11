@@ -1,14 +1,16 @@
-<form class="{{cssClass}} sw25-character-sheet sw25-official-sheet sw25-theme-{{sheetStyle}}" autocomplete="off">
+<form class="{{cssClass}} sw25-character-sheet sw25-official-sheet sw25-theme-{{sheetStyle}} {{#if isPeekCanvas}}sw25-peek-canvas{{/if}}" autocomplete="off">
   <nav class="sheet-tabs official-tabs" data-group="primary-tabs">
     <div class="official-tab-buttons">
       <button type="button" class="tab-button active" data-tab="overview">{{localize "SW25.Sheet.TabOverview"}}</button>
       <button type="button" class="tab-button" data-tab="skills">{{localize "SW25.Sheet.TabSkills"}}</button>
       <button type="button" class="tab-button" data-tab="combat">{{localize "SW25.Sheet.TabCombat"}}</button>
+      <button type="button" class="tab-button" data-tab="magic">{{localize "SW25.Sheet.TabMagic"}}</button>
       <button type="button" class="tab-button" data-tab="inventory">{{localize "SW25.Sheet.TabInventory"}}</button>
       <button type="button" class="tab-button" data-tab="biography">{{localize "SW25.Sheet.TabBiography"}}</button>
       {{#each classTabs as |classTab|}}<button type="button" class="tab-button" data-tab="{{classTab.id}}">{{classTab.label}}</button>{{/each}}
     </div>
     <div class="official-tab-tools">
+      <button type="button" class="peek-toggle {{#if isPeekCanvas}}active{{/if}}" data-action="toggle-peek" aria-pressed="{{#if isPeekCanvas}}true{{else}}false{{/if}}" title="{{localize "SW25.Sheet.PeekCanvasTooltip"}}"><i class="fas fa-eye"></i> {{localize "SW25.Sheet.PeekCanvas"}}</button>
       <span class="sheet-appearance-control"><label for="sw25-sheet-style-{{actor.id}}">{{localize "SW25.Sheet.Style"}}</label><select id="sw25-sheet-style-{{actor.id}}" data-action="set-sheet-style"><option value="paper" {{#if isPaperStyle}}selected{{/if}}>{{localize "SW25.Sheet.StylePaper"}}</option><option value="adventurer" {{#if isAdventurerStyle}}selected{{/if}}>{{localize "SW25.Sheet.StyleAdventurer"}}</option></select></span>
       <span class="rest-controls"><button type="button" data-action="rest" data-hours="3" title="{{localize "SW25.Sheet.Rest3HourTooltip"}}"><i class="fas fa-bed"></i> {{localize "SW25.Sheet.Rest3Hour"}}</button><button type="button" data-action="rest" data-hours="6" title="{{localize "SW25.Sheet.Rest6HourTooltip"}}"><i class="fas fa-bed"></i> {{localize "SW25.Sheet.Rest6Hour"}}</button></span>
     </div>
@@ -277,7 +279,11 @@
             </div>
           </section>
         </div>
+      </div>
+    </div>
 
+    <div class="sheet-tab" data-tab-panel="magic">
+      <div class="official-page official-page-magic">
         <section class="paper-panel magic-box">
           <h2>{{localize "SW25.Magic.Title"}}</h2>
           <div class="page-two-magic-power"><select data-action="select-magic-class" aria-label="{{localize "SW25.Magic.WizardClass"}}"><option value="">{{localize "SW25.Magic.WizardClassOption"}}</option>{{#each magicClassChoices as |choice|}}<option value="{{choice.value}}" {{#if choice.selected}}selected{{/if}}>{{choice.label}}</option>{{/each}}</select><button type="button" class="magic-power-roll" data-action="roll-check" data-check="magicPower">{{localize "SW25.Magic.MagicPower"}} <strong>{{calculated.magicPower}}</strong></button></div>
@@ -343,7 +349,7 @@
           <section class="paper-panel languages-box">
             <h2>{{localize "SW25.Languages.Title"}} <button type="button" class="panel-add" data-action="add-language"><i class="fas fa-plus"></i></button></h2>
             <div class="language-head"><span class="language-name-column"></span><span class="language-talk-column">{{localize "SW25.Languages.Talk"}}</span><span class="language-read-column">{{localize "SW25.Languages.Read"}}</span><span class="language-action-column"></span></div>
-            {{#each languages as |language|}}<div class="language-line"><input class="language-name-column" type="text" data-action="edit-language" data-index="{{@index}}" data-field="name" value="{{language.name}}"><input class="language-talk-column" type="checkbox" data-action="edit-language" data-index="{{@index}}" data-field="talk" {{checked language.talk}}><input class="language-read-column" type="checkbox" data-action="edit-language" data-index="{{@index}}" data-field="read" {{checked language.read}}><button type="button" class="row-delete language-action-column" data-action="remove-language" data-index="{{@index}}" title="{{localize "SW25.Languages.RemoveTooltip"}}"><i class="fas fa-times"></i></button></div>{{else}}<p class="paper-empty">{{localize "SW25.Languages.Empty"}}</p>{{/each}}
+            <div class="language-list">{{#each languages as |language|}}<div class="language-line"><input class="language-name-column" type="text" data-action="edit-language" data-index="{{@index}}" data-field="name" value="{{language.name}}"><input class="language-talk-column" type="checkbox" data-action="edit-language" data-index="{{@index}}" data-field="talk" {{checked language.talk}}><input class="language-read-column" type="checkbox" data-action="edit-language" data-index="{{@index}}" data-field="read" {{checked language.read}}><button type="button" class="row-delete language-action-column" data-action="remove-language" data-index="{{@index}}" title="{{localize "SW25.Languages.RemoveTooltip"}}"><i class="fas fa-times"></i></button></div>{{else}}<p class="paper-empty">{{localize "SW25.Languages.Empty"}}</p>{{/each}}</div>
           </section>
 
           <section class="paper-panel work-skills-box">
@@ -393,6 +399,7 @@
         {{#if classTab.isBard}}<section class="paper-panel class-resource-summary"><h2>{{localize "SW25.ClassTab.RhythmTitle"}}</h2><label>{{localize "SW25.ClassTab.Uplifting"}}<input type="number" name="system.classResources.bard.uplifting" value="{{../system.classResources.bard.uplifting}}" min="0"><button type="button" class="resource-increment" data-action="increase-rhythm" data-rhythm="uplifting">+</button></label><label>{{localize "SW25.ClassTab.Calming"}}<input type="number" name="system.classResources.bard.calming" value="{{../system.classResources.bard.calming}}" min="0"><button type="button" class="resource-increment" data-action="increase-rhythm" data-rhythm="calming">+</button></label><label>{{localize "SW25.ClassTab.Enchanting"}}<input type="number" name="system.classResources.bard.enchanting" value="{{../system.classResources.bard.enchanting}}" min="0"><button type="button" class="resource-increment" data-action="increase-rhythm" data-rhythm="enchanting">+</button></label></section>{{/if}}
         {{#if classTab.isDarkHunter}}<section class="paper-panel class-resource-summary"><h2>{{localize "SW25.ClassTab.MentalPowerTitle"}}</h2><strong class="class-resource-value">{{classTab.mentalPower}}</strong><span>{{localize "SW25.ClassTab.MentalPowerFormula"}}</span></section>{{/if}}
         {{#if classTab.isTactician}}<section class="paper-panel class-resource-summary"><h2>{{localize "SW25.ClassTab.EdgeTitle"}}</h2><label>{{localize "SW25.ClassTab.CurrentEdge"}}<input type="number" name="system.classResources.tactician.edge" value="{{../system.classResources.tactician.edge}}" min="0"></label><button type="button" class="resource-mini-button" data-action="increase-edge"><i class="fas fa-plus"></i> {{localize "SW25.ClassTab.EdgeButton"}}</button></section>{{/if}}
+        <div class="class-feature-sections">
         {{#each classTab.sections as |section|}}
         <section class="paper-panel class-feature-box">
           <h2>{{section.label}} <span class="class-feature-heading-actions"><button type="button" class="panel-add" data-action="add-class-feature-manually" data-class-id="{{section.classId}}" data-class-name="{{section.className}}" data-feature-type="{{section.key}}" data-feature-label="{{section.label}}" title="{{localize "SW25.ClassTab.AddManuallyTooltip" label=section.label}}"><i class="fas fa-plus"></i></button><button type="button" class="panel-add" data-action="import-class-feature" data-class-id="{{section.classId}}" data-class-name="{{section.className}}" data-feature-type="{{section.key}}" data-feature-label="{{section.label}}" data-prefix="{{section.prefix}}" title="{{localize "SW25.ClassTab.ImportEntryTooltip" label=section.label}}"><i class="fas fa-file-import"></i></button>{{#if (eq section.key "spell")}}<button type="button" class="panel-add" data-action="bulk-import-spells" data-class-id="{{section.classId}}" data-class-name="{{section.className}}" title="{{localize "SW25.ClassTab.BulkImportSpellsTooltip"}}"><i class="fas fa-layer-group"></i></button>{{/if}}</span></h2>
@@ -423,6 +430,7 @@
           </div>
         </section>
         {{/each}}
+        </div>
       </div>
     </div>
     {{/each}}

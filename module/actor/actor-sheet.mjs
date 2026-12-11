@@ -16,10 +16,24 @@ export class SW25ActorSheet extends ActorSheet {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["sw25", "sheet", "actor"],
-      width: 1180,
-      height: 860,
+      width: 980,
+      height: 780,
+      left: 64,
+      top: 52,
+      minWidth: 860,
+      minHeight: 640,
       resizable: true,
-      scrollY: [".tab-content"],
+      scrollY: [
+        ".class-paper-list",
+        ".weapon-table",
+        ".defense-table",
+        ".feat-list",
+        ".magic-list",
+        ".inventory-lines",
+        ".language-list",
+        ".work-skills-list",
+        ".class-feature-list"
+      ],
       dragDrop: [{ dragSelector:"[data-item-id]", dropSelector:".sw25-official-sheet" }]
     });
   }
@@ -538,6 +552,15 @@ export class SW25ActorSheet extends ActorSheet {
       spirit: [genericSkill("Performance", "Instant", "spirit")]
     };
 
+    if (this._peekCanvas === undefined) {
+      try {
+        this._peekCanvas = localStorage.getItem("sw25.peekCanvas") === "true";
+      } catch {
+        this._peekCanvas = false;
+      }
+    }
+    context.isPeekCanvas = Boolean(this._peekCanvas);
+
     this._sheetCalculated = context.calculated;
     return context;
   }
@@ -562,6 +585,26 @@ export class SW25ActorSheet extends ActorSheet {
     html.find(".tab-button").on("click", event => {
       event.preventDefault();
       setActiveTab(event.currentTarget.dataset.tab);
+    });
+
+    const syncPeekClass = enabled => {
+      this.element?.toggleClass("sw25-peek-canvas", enabled);
+      html.toggleClass("sw25-peek-canvas", enabled);
+      html.find("[data-action='toggle-peek']")
+        .toggleClass("active", enabled)
+        .attr("aria-pressed", enabled ? "true" : "false");
+    };
+    syncPeekClass(Boolean(this._peekCanvas));
+
+    html.find("[data-action='toggle-peek']").on("click", event => {
+      event.preventDefault();
+      this._peekCanvas = !this._peekCanvas;
+      try {
+        localStorage.setItem("sw25.peekCanvas", this._peekCanvas ? "true" : "false");
+      } catch {
+        // Ignore storage restrictions.
+      }
+      syncPeekClass(Boolean(this._peekCanvas));
     });
 
     html.find("[data-action='set-sheet-style']").on("change", async event => {
