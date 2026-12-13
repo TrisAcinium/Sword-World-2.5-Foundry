@@ -1,12 +1,12 @@
-function normalizedFeatureName(value = "") {
-  return String(value).trim().toLowerCase().replace(/[^a-z]/g, "");
-}
+import { canonicalFeatureKey } from "./slugs.mjs";
 
-export function defaultFeatureDefenseModifier(name = "") {
-  return ["scalyhide", "scaleyhide"].includes(normalizedFeatureName(name)) ? 1 : 0;
+export function defaultFeatureDefenseModifier(nameOrSlug = "") {
+  return ["scalyhide", "scaleyhide"].includes(canonicalFeatureKey(nameOrSlug)) ? 1 : 0;
 }
 
 export function featureDefenseModifier(item = {}) {
   const explicit = Number(item.system?.defenseModifier ?? 0);
-  return explicit || defaultFeatureDefenseModifier(item.name);
+  if (explicit) return explicit;
+  const bySlug = item.system?.slug ? defaultFeatureDefenseModifier(item.system.slug) : 0;
+  return bySlug || defaultFeatureDefenseModifier(item.name);
 }

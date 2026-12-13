@@ -1,4 +1,5 @@
 import { abilityBonus } from "../rules/weapon-damage.mjs";
+import { normalizeNameForDedup, resolveClassSlug } from "../rules/slugs.mjs";
 import { isDoubleStomp, isNaturalPower, rollDoubleStompDamage, rollNaturalPower, rollSpecialSpellDamage, specialDamageBands, trackNaturalPowerSpending } from "../rules/spell-damage.mjs";
 import { isExhaustiveSucking, regenerationSpellData, requestRegenerationSpell, resolveExhaustiveSucking } from "../rules/spell-effects.mjs";
 import { format, localize } from "../i18n.mjs";
@@ -46,8 +47,13 @@ export class SW25ItemSheet extends ItemSheet {
     if (!actor || actor.documentName !== "Actor") {
       return ui.notifications.warn(localize("SW25.Notifications.OpenSpellFromCharacter", "Open this spell from a character to cast it."));
     }
+    const spellClassLabel = String(spell.system.className || spell.system.school || "");
+    const spellClassSlug = resolveClassSlug({ type: "class", name: spellClassLabel });
     const castingClass = actor.items.get(spell.system.classId) || [...actor.items].find(item =>
-      item.type === "class" && item.name.toLowerCase() === String(spell.system.className || spell.system.school || "").toLowerCase()
+      item.type === "class" && (
+        normalizeNameForDedup(item.name) === normalizeNameForDedup(spellClassLabel) ||
+        (spellClassSlug && resolveClassSlug(item) === spellClassSlug)
+      )
     ) || actor.items.get(actor.system.combat?.magicClassId);
     if (!castingClass) return ui.notifications.warn(format("SW25.Notifications.SpellNoClass", { spell: spell.name }, `${spell.name} is not assigned to a casting class.`));
 

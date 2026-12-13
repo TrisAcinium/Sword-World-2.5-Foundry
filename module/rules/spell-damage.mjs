@@ -1,5 +1,6 @@
 import { damageApplicationButton } from "../combat/damage-application.mjs";
 import { criticalFailureHTML, isCriticalFailure, markCriticalFailure } from "./critical-failure.mjs";
+import { inferMagicSchool, normalizeSlug } from "./slugs.mjs";
 import { format, localize } from "../i18n.mjs";
 
 const WOLFS_BITE_BANDS = [
@@ -47,6 +48,14 @@ const DOUBLE_STOMP_BANDS = [
 export function specialDamageBands(spell) {
   const stored = Array.isArray(spell?.system?.specialDamageBands) ? spell.system.specialDamageBands : [];
   if (stored.length) return stored;
+  const slug = normalizeSlug(spell?.system?.slug || "");
+  if (slug === "wolfs-bite") return WOLFS_BITE_BANDS;
+  if (slug === "thorn-bash") return THORN_BASH_BANDS;
+  if (slug === "kong-smash") return KONG_SMASH_BANDS;
+  if (slug === "bohr-rush" || slug === "boar-rush") return BOAR_RUSH_BANDS;
+  if (slug === "marsavra-smash") return MARSAVRA_SMASH_BANDS;
+  if (slug === "lunar-attack") return LUNAR_ATTACK_BANDS;
+  if (slug === "double-stomp") return DOUBLE_STOMP_BANDS;
   const source = String(spell?.system?.sourceUrl || "").toLowerCase();
   const name = String(spell?.name || "").trim().toLowerCase();
   if (source.includes("spell:wolfs-bite") || name === "wolf's bite" || name === "wolfs bite") return WOLFS_BITE_BANDS;
@@ -60,20 +69,31 @@ export function specialDamageBands(spell) {
 }
 
 export function isDoubleStomp(spell) {
+  const slug = normalizeSlug(spell?.system?.slug || "");
+  if (slug === "double-stomp") return true;
   const source = String(spell?.system?.sourceUrl || "").toLowerCase();
   const name = String(spell?.name || "").trim().toLowerCase();
   return source.includes("spell:double-stomp") || name === "double stomp";
 }
 
 export function isNaturalPower(spell) {
+  const slug = normalizeSlug(spell?.system?.slug || "");
+  if (slug === "natural-power" || slug === "natural-power-ii") return true;
   const source = String(spell?.system?.sourceUrl || "").toLowerCase();
   const name = String(spell?.name || "").trim().toLowerCase().replace(/[’]/g, "'");
   return /spell:natural-power(?:-ii)?(?:$|[?#])/.test(source) || name === "natural power" || name === "natural power ii";
 }
 
 export function isNatureMagic(spell) {
-  const details = [spell?.system?.requirement, spell?.system?.metadata, spell?.system?.school, spell?.system?.className].join(" ");
-  return /\bnature\b|\bdruid\b/i.test(details);
+  const explicit = normalizeSlug(spell?.system?.magicSchool || "");
+  if (explicit) return ["nature", "druidic", "druid"].includes(explicit);
+  return inferMagicSchool({
+    requirement: spell?.system?.requirement,
+    metadata: spell?.system?.metadata,
+    school: spell?.system?.school,
+    className: spell?.system?.className,
+    url: spell?.system?.sourceUrl
+  }) === "nature";
 }
 
 export function naturalPowerRemainder(state) {

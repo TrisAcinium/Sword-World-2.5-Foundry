@@ -61,6 +61,24 @@ Hooks.once("init", () => {
     type:Boolean,
     default:false
   });
+
+  game.settings.register("sword-world-25", "allowedWikiDomains", {
+    name: "SW25.Settings.AllowedWikiDomainsName",
+    hint: "SW25.Settings.AllowedWikiDomainsHint",
+    scope: "world",
+    config: true,
+    type: String,
+    default: "sw25.wikidot.com, www.sw25.wikidot.com"
+  });
+
+  game.settings.register("sword-world-25", "corsProxyUrl", {
+    name: "SW25.Settings.CorsProxyUrlName",
+    hint: "SW25.Settings.CorsProxyUrlHint",
+    scope: "world",
+    config: true,
+    type: String,
+    default: ""
+  });
 });
 
 Hooks.on("preCreateActor", actor => {

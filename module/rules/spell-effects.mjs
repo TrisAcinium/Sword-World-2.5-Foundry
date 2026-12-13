@@ -1,4 +1,5 @@
 import { damageApplicationButton } from "../combat/damage-application.mjs";
+import { normalizeSlug } from "./slugs.mjs";
 import { format, localize } from "../i18n.mjs";
 
 const FLAG_SCOPE = "sword-world-25";
@@ -12,6 +13,9 @@ const REGENERATION_SPECS = {
 const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
 
 export function regenerationSpellData(spell) {
+  const slug = normalizeSlug(spell?.system?.slug || "");
+  if (slug === "reproducer-bloody-petal") return REGENERATION_SPECS["reproducer-bloody-petal"];
+  if (slug === "reproducer-living-tree") return REGENERATION_SPECS["reproducer-living-tree"];
   const source = String(spell?.system?.sourceUrl || "").toLowerCase();
   const name = String(spell?.name || "").toLowerCase();
   if (source.includes("spell:reproducer-bloody-petal") || name.includes("reproducer/bloody petal") || name.includes("bloody petal")) {
@@ -24,6 +28,8 @@ export function regenerationSpellData(spell) {
 }
 
 export function isExhaustiveSucking(spell) {
+  const slug = normalizeSlug(spell?.system?.slug || "");
+  if (slug === "exhaustive-sucking") return true;
   const source = String(spell?.system?.sourceUrl || "").toLowerCase();
   const name = String(spell?.name || "").trim().toLowerCase();
   return source.includes("spell:exhaustive-sucking") || name === "exhaustive sucking";

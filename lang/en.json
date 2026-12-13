@@ -689,6 +689,7 @@
       "CardsWillBeSpent": "{count} cards will be spent.",
       "RankLabel": "Rank",
       "RankOption": "{rank}-Rank",
+      "ImportClassFeatureTitle": "Import {label}",
       "ImportPageTitle": "Import Sword World Page",
       "ImportPageIntro": "Paste a Sword World 2.5 Reference Wiki URL. Supports races, classes, combat feats, spells, weapons, armour, shields, and equipment.",
       "ImportPageNote": "Imported data is stored locally. The source website is not needed afterward.",
@@ -823,7 +824,14 @@
       "NoRacialAbilitiesFound": "No racial abilities were found for {name}.",
       "ClassUpdated": "{name} was updated with imported class details.",
       "FeatUpdated": "{name} was updated with imported feat details.",
-      "WeaponsImportedCount": "Imported {count} weapons."
+      "WeaponsImportedCount": "Imported {count} weapons.",
+      "ImportedMultipleItems": "{count} items"
+    },
+    "Settings": {
+      "AllowedWikiDomainsName": "Allowed Wiki Domains",
+      "AllowedWikiDomainsHint": "Comma-separated list of allowed wiki hostnames for importing (e.g., sw25.wikidot.com, wiki.example.org).",
+      "CorsProxyUrlName": "Custom CORS Proxy URL (Optional)",
+      "CorsProxyUrlHint": "Optional proxy prefix (e.g., https://my-proxy.workers.dev/?url={url}) tried first when fetching external wiki pages."
     }
   }
 }

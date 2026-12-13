@@ -1,3 +1,5 @@
+import { normalizeSlug, slugFromUrl } from "../rules/slugs.mjs";
+
 const plain = value => String(value ?? "")
   .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
   .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
@@ -113,6 +115,7 @@ export function parseMonsterPage(input = "", url = "") {
   return {
     name,
     system: {
+      slug: slugFromUrl(url) || normalizeSlug(name),
       revealed: false,
       sourceUrl: url,
       level: numeric(levelMatch?.[1]),

@@ -1,11 +1,12 @@
-const MARTIAL_ARTIST_NAMES = new Set(["martial artist", "grappler"]);
-
-function normalizedName(value = "") {
-  return String(value).trim().toLowerCase();
-}
+import {
+  normalizeNameForDedup,
+  normalizeSlug,
+  normalizeUrlForDedup,
+  resolveClassSlug
+} from "./slugs.mjs";
 
 export function isMartialArtistClass(item) {
-  return item?.type === "class" && MARTIAL_ARTIST_NAMES.has(normalizedName(item.name));
+  return item?.type === "class" && resolveClassSlug(item) === "martial-artist";
 }
 
 export function martialArtistGrantDocuments() {
@@ -14,6 +15,7 @@ export function martialArtistGrantDocuments() {
       name: "Chain Attack",
       type: "feat",
       system: {
+        slug: "chain-attack",
         category: "automatic",
         className: "Martial Artist",
         prerequisite: "Martial Artist Level 1",
@@ -28,6 +30,7 @@ export function martialArtistGrantDocuments() {
       name: "Throw",
       type: "weapon",
       system: {
+        slug: "throw",
         equipped: true,
         usage: "2H",
         stance: "2H",
@@ -60,9 +63,12 @@ export function missingMartialArtistGrantDocuments(items = []) {
   const entries = Array.from(items ?? []);
   return martialArtistGrantDocuments().filter(grant => !entries.some(item => {
     if (item.type !== grant.type) return false;
-    const sameName = normalizedName(item.name) === normalizedName(grant.name);
+    const itemSlug = normalizeSlug(item.system?.slug || "");
+    const grantSlug = normalizeSlug(grant.system?.slug || "");
+    if (itemSlug && grantSlug && itemSlug === grantSlug) return true;
+    const sameName = normalizeNameForDedup(item.name) === normalizeNameForDedup(grant.name);
     const sameSource = grant.type === "feat"
-      && String(item.system?.sourceUrl ?? "").replace(/^https:/, "http:") === grant.system.sourceUrl;
+      && normalizeUrlForDedup(item.system?.sourceUrl) === normalizeUrlForDedup(grant.system.sourceUrl);
     return sameName || sameSource;
   }));
 }

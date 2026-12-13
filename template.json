@@ -128,6 +128,7 @@
       }
     },
     "monster": {
+      "slug": "",
       "revealed": false,
       "sourceUrl": "",
       "level": 0,
@@ -165,6 +166,7 @@
       "equipment"
     ],
     "class": {
+      "slug": "",
       "level": 1,
       "category": "A",
       "xp": 0,
@@ -176,9 +178,13 @@
       "shieldRestrictions": "",
       "classFeatures": "",
       "skillPackages": "",
+      "backgroundImported": false,
+      "sourceBackground": "",
+      "sourceRace": "",
       "rawText": ""
     },
     "feat": {
+      "slug": "",
       "category": "combat",
       "description": "",
       "className": "",
@@ -190,7 +196,9 @@
       "rawText": ""
     },
     "ability": {
+      "slug": "",
       "source": "racial",
+      "sourceRace": "",
       "classId": "",
       "className": "",
       "featureType": "",
@@ -203,6 +211,7 @@
       "description": ""
     },
     "weapon": {
+      "slug": "",
       "equipped": false,
       "usage": "",
       "accuracy": 0,
@@ -242,6 +251,7 @@
       "price": 0
     },
     "armour": {
+      "slug": "",
       "equipped": false,
       "evasion": 0,
       "defence": 0,
@@ -254,12 +264,15 @@
       ,"racialGearRace": ""
     },
     "skill": {
+      "slug": "",
       "level": 1,
       "description": ""
     },
     "spell": {
+      "slug": "",
       "favourite": false,
       "school": "",
+      "magicSchool": "",
       "level": 1,
       "mpCost": 0,
       "power": 0,
@@ -289,10 +302,12 @@
       "description": ""
     },
     "equipment": {
+      "slug": "",
       "quantity": 1,
       "equipped": false,
       "description": "",
       "consumable": false,
+      "recoveryResource": "",
       "category": "",
       "stance": "",
       "price": 0,
@@ -319,6 +334,7 @@
       ,"racialGearRace": ""
     },
     "race": {
+      "slug": "",
       "sourceUrl": "",
       "description": "",
       "languages": "",

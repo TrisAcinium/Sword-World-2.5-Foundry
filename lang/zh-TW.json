@@ -689,6 +689,7 @@
       "CardsWillBeSpent": "將消耗 {count} 張魔力卡。",
       "RankLabel": "階級",
       "RankOption": "{rank} 階",
+      "ImportClassFeatureTitle": "匯入{label}",
       "ImportPageTitle": "匯入劍世界頁面",
       "ImportPageIntro": "貼上劍世界 2.5 參考維基網址。支援種族、職業、戰鬥特技、法術、武器、防具、盾牌與道具。",
       "ImportPageNote": "匯入的資料會儲存在本地，之後不需連線至原網站。",
@@ -823,7 +824,14 @@
       "NoRacialAbilitiesFound": "找不到 {name} 的種族特徵。",
       "ClassUpdated": "已使用匯入的職業資料更新 {name}。",
       "FeatUpdated": "已使用匯入的戰鬥特技資料更新 {name}。",
-      "WeaponsImportedCount": "已匯入 {count} 件武器。"
+      "WeaponsImportedCount": "已匯入 {count} 件武器。",
+      "ImportedMultipleItems": "{count} 個項目"
+    },
+    "Settings": {
+      "AllowedWikiDomainsName": "允許匯入的 Wiki 網域清單",
+      "AllowedWikiDomainsHint": "以逗號分隔允許匯入的 Wiki 主機名稱（例如 sw25.wikidot.com, wiki.example.org）。",
+      "CorsProxyUrlName": "自訂 CORS Proxy 網址（選填）",
+      "CorsProxyUrlHint": "選填的代理前綴（例如 https://my-proxy.workers.dev/?url={url}），抓取外部 Wiki 頁面時會優先嘗試。"
     }
   }
 }

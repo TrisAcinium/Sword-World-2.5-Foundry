@@ -1,13 +1,18 @@
 import { criticalFailureHTML, markCriticalFailure } from "./critical-failure.mjs";
 import { characterAbilityScore, characterHPMaximum } from "./resources.mjs";
+import { isWizardClass, normalizeSlug } from "./slugs.mjs";
 import { format, localize } from "../i18n.mjs";
 
 const FLAG_SCOPE = "sword-world-25";
 const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
 
 export function recoveryResource(item = {}) {
+  const explicit = String(item.system?.recoveryResource ?? "").trim().toLowerCase();
+  if (explicit === "hp" || explicit === "mp") return explicit;
+  const slug = normalizeSlug(item.system?.slug || "");
+  if (["magic-herb", "magic-perfume"].includes(slug)) return "mp";
   const text = `${item.name || ""} ${item.system?.notes || ""} ${item.system?.description || ""}`;
-  return /(?:restore|recover)[^.!\n]*\bMP\b/i.test(text) ? "mp" : "hp";
+  return /(?:restore|recover|回復|恢復)[^.!。\n]*\bMP\b/i.test(text) ? "mp" : "hp";
 }
 
 export function recoveryPowerResult(system = {}, diceTotal = 0) {
@@ -18,9 +23,13 @@ export function recoveryPowerResult(system = {}, diceTotal = 0) {
 }
 
 export function magicHerbSystemPatch(item = {}) {
+  const slug = normalizeSlug(item.system?.slug || "");
   const name = String(item.name ?? "").trim().toLowerCase();
-  if (item.type !== "equipment" || name !== "magic herb") return null;
+  const isMagicHerb = item.type === "equipment" && (slug === "magic-herb" || (!slug && name === "magic herb"));
+  if (!isMagicHerb) return null;
   return {
+    "system.slug": "magic-herb",
+    "system.recoveryResource": "mp",
     "system.hasPowerTable":true,
     "system.power":0,
     "system.critical":0,
@@ -46,7 +55,7 @@ function resourceMaximum(actor, resource) {
   const stored = Number(actor.system.mp?.max ?? 0);
   if (stored > 0) return stored;
   const wizardLevels = actor.items
-    .filter(item => item.type === "class" && /wizard/i.test(String(item.system.classType ?? "")))
+    .filter(isWizardClass)
     .reduce((total, item) => total + Number(item.system.level ?? 0) * 3, 0);
   return wizardLevels + characterAbilityScore(actor.system, "mind", "f");
 }

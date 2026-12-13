@@ -1,8 +1,4 @@
-const WARRIOR_CLASS_NAMES = new Set([
-  "battle dancer", "fencer", "fighter", "grappler",
-  "marksman", "martial artist", "shooter",
-  "ファイター", "グラップラー", "フェンサー", "シューター"
-]);
+import { WARRIOR_CLASS_SLUGS, normalizeSlug, resolveClassSlug } from "./slugs.mjs";
 
 const normalize = value => String(value ?? "").trim().toLowerCase();
 
@@ -11,12 +7,13 @@ export function isWarriorClass(item) {
   const classType = normalize(item.system?.classType ?? item.system?.type)
     .replace(/-type\s+class$/, "")
     .trim();
-  return classType === "warrior" || WARRIOR_CLASS_NAMES.has(normalize(item.name));
+  return classType === "warrior" || WARRIOR_CLASS_SLUGS.has(resolveClassSlug(item));
 }
 
 export function isGunWeapon(weapon) {
   if (!weapon) return false;
   if (Boolean(weapon.system?.artificerPowered)) return true;
+  if (["gun", "guns"].includes(normalizeSlug(weapon.system?.category))) return true;
   const searchable = [weapon.system?.category, weapon.system?.usage, weapon.system?.stance, weapon.name]
     .map(normalize)
     .join(" ");

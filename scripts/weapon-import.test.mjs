@@ -78,6 +78,6 @@ const smartCarbine = guns.find(gun => gun.name === "Smart Carbine");
 assert.equal(smartCarbine.accuracy, -1);
 assert.equal(smartCarbine.additionalDamage, 2);
 assert.equal(smartCarbine.notes, "");
-assert.deepEqual(Object.values(smartCarbine.powerTable), Array(10).fill("-"));
+assert.deepEqual(Object.values(smartCarbine.powerTable), Array(10).fill(0));
 
 console.log("Weapon importer tests passed.");

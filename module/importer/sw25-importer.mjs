@@ -1,9 +1,50 @@
 import { parseMonsterPage } from "./monster-parser.mjs";
 import { parseClassSpecificItems, parseEquipmentTables } from "./equipment-parser.mjs";
-import { defaultFeatureDefenseModifier } from "../rules/feature-defense.mjs";
+import {
+  alignCellsToHeader,
+  extractContentRoot,
+  extractHtmlTableGrid,
+  isHtmlDocument,
+  parseHtmlDom
+} from "./html-utils.mjs";
+import { defaultFeatureDefenseModifier, featureDefenseModifier } from "../rules/feature-defense.mjs";
+import { recoveryResource } from "../rules/recovery-items.mjs";
+import {
+  canonicalClassSlug,
+  classTypeForSlug,
+  inferMagicSchool,
+  matchesExistingItem,
+  normalizeNameForDedup,
+  normalizeSlug,
+  normalizeUrlForDedup,
+  slugFromUrl
+} from "../rules/slugs.mjs";
 import { format, localize } from "../i18n.mjs";
 
 export class SW25Importer {
+  static describeImportResult(result) {
+    if (!result) return "";
+    if (Array.isArray(result)) {
+      if (!result.length) return "";
+      if (result.length === 1) return String(result[0]?.name || "");
+      return format("SW25.Notifications.ImportedMultipleItems", { count: result.length }, `${result.length} items`);
+    }
+    return String(result.name || "");
+  }
+
+  static sanitizeHtml(value = "") {
+    const raw = String(value ?? "");
+    if (!raw) return "";
+    if (typeof globalThis.foundry?.utils?.cleanHTML === "function") {
+      return globalThis.foundry.utils.cleanHTML(raw);
+    }
+    return raw
+      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
+      .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "")
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/\s(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, "");
+  }
+
   static async open(actor = null) {
     const content = `
       <form class="sw25-import-form">
@@ -27,7 +68,10 @@ export class SW25Importer {
               const url = String(html.find('[name="url"]').val() ?? '').trim();
               try {
                 const result = await this.importUrl(url, actor);
-                ui.notifications.info(format("SW25.Notifications.MonsterImported", { name: result.name }, `Imported ${result.name}.`));
+                const label = this.describeImportResult(result);
+                if (label && !(actor && Array.isArray(result) && result._weaponsNotified)) {
+                  ui.notifications.info(format("SW25.Notifications.MonsterImported", { name: label }, `Imported ${label}.`));
+                }
                 resolve(result);
               } catch (error) {
                 console.error("Sword World 2.5 | Import failed", error);
@@ -51,7 +95,7 @@ export class SW25Importer {
       <div class="form-group"><label>${localize("SW25.Common.PageURL", "Page URL")}</label><input type="url" name="url" placeholder="${foundry.utils.escapeHTML(example)}" autofocus></div>
     </form>`;
     return new Promise(resolve => new Dialog({
-      title: format("SW25.Dialogs.AddSimpleItem", { label }, `Import ${label}`),
+      title: format("SW25.Dialogs.ImportClassFeatureTitle", { label }, `Import ${label}`),
       content,
       buttons: {
         import: {
@@ -61,10 +105,18 @@ export class SW25Importer {
             try {
               const url = this.normalizeUrl(String(html.find('[name="url"]').val() || "").trim());
               const slug = decodeURIComponent(new URL(url).pathname.replace(/^\//, "")).toLowerCase();
-              if (options.prefix && !slug.startsWith(options.prefix.toLowerCase())) {
+              const fetched = await this.fetchPage(url);
+              const jsonEntry = this.extractJsonEntry(fetched.text, url);
+              if (jsonEntry) {
+                const imported = await this.importJsonEntry(jsonEntry, url, actor, options);
+                const importedLabel = this.describeImportResult(imported);
+                if (importedLabel) ui.notifications.info(format("SW25.Notifications.MonsterImported", { name: importedLabel }, `Imported ${importedLabel}.`));
+                resolve(imported);
+                return;
+              }
+              if (this.isWikidotHost(url) && options.prefix && !slug.startsWith(options.prefix.toLowerCase())) {
                 throw new Error(`${label} URLs must begin with ${options.prefix}`);
               }
-              const fetched = await this.fetchPage(url);
               const parsed = this.parseClassFeature(fetched.text, url, options);
               const item = await this.createClassFeature(parsed, actor);
               ui.notifications.info(format("SW25.Notifications.MonsterImported", { name: item.name }, `Imported ${item.name}.`));
@@ -129,19 +181,19 @@ export class SW25Importer {
       if (!href || !Number.isFinite(level) || level < 1 || level > limit) return;
       try {
         const url = new URL(href, pageUrl);
-        if (!["sw25.wikidot.com", "www.sw25.wikidot.com"].includes(url.hostname.toLowerCase())) return;
+        if (!this.isAllowedHostname(url.hostname)) return;
         if (!/^\/spell:/i.test(decodeURIComponent(url.pathname))) return;
-        url.protocol = "https:";
+        if (this.isWikidotHost(url)) url.protocol = "https:";
         url.hash = "";
         if (!entries.some(entry => entry.url === url.toString())) entries.push({ level, url:url.toString() });
       } catch { /* Ignore malformed and unrelated links. */ }
     };
 
-    if (/<(?:html|body|div|table)[\s>]/i.test(String(input)) && typeof DOMParser !== "undefined") {
-      const document = new DOMParser().parseFromString(String(input), "text/html");
-      const content = document.querySelector("#page-content, .page-content, main") || document.body;
+    if (isHtmlDocument(input) && typeof DOMParser !== "undefined") {
+      const document = parseHtmlDom(input);
+      const content = extractContentRoot(document);
       let level = 0;
-      for (const element of content.querySelectorAll("h1,h2,h3,h4,h5,h6,a")) {
+      for (const element of content?.querySelectorAll("h1,h2,h3,h4,h5,h6,a") ?? []) {
         if (/^H[1-6]$/.test(element.tagName)) {
           const match = String(element.textContent || "").match(/\bLevel\s+(\d+)\b/i);
           if (match) level = Number(match[1]);
@@ -164,40 +216,79 @@ export class SW25Importer {
     if (!actor) throw new Error("Bulk spell importing requires a character.");
     const url = this.normalizeUrl(value);
     const slug = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
-    if (!slug.toLowerCase().startsWith("spells:")) throw new Error("Enter a spell-list URL beginning with spells:.");
     const fetched = await this.fetchPage(url);
+    const jsonEntry = this.extractJsonEntry(fetched.text, url);
+    if (jsonEntry) {
+      const batch = Array.isArray(jsonEntry) ? jsonEntry : (Array.isArray(jsonEntry.entries) ? jsonEntry.entries : [jsonEntry]);
+      const limit = Math.max(1, Number(maximumLevel) || 1);
+      const classId = String(options.classId || "");
+      const className = String(options.className || "");
+      const existingClassSpells = actor.items.filter(item => item.type === "spell" && (
+        String(item.system.classId || "") === classId ||
+        (!item.system.classId && normalizeNameForDedup(item.system.className || item.system.school || "") === normalizeNameForDedup(className))
+      ));
+      let imported = 0;
+      let skipped = 0;
+      for (const entry of batch) {
+        const level = Number(entry?.system?.level ?? entry?.level ?? 1);
+        if (level > limit) continue;
+        const candidate = {
+          name: entry?.name || "",
+          slug: normalizeSlug(entry?.slug || entry?.system?.slug || ""),
+          sourceUrl: entry?.system?.sourceUrl || url
+        };
+        if (existingClassSpells.some(existing => matchesExistingItem(existing, candidate))) {
+          skipped++;
+          continue;
+        }
+        const created = await this.importJsonEntry(entry, url, actor, { ...options, featureType: "spell" });
+        if (created) existingClassSpells.push(created);
+        imported++;
+      }
+      actor.sheet?.render(false);
+      return { imported, skipped, failed: 0, total: batch.length };
+    }
+
+    if (this.isWikidotHost(url) && !slug.toLowerCase().startsWith("spells:")) {
+      throw new Error("Enter a spell-list URL beginning with spells:.");
+    }
     const entries = this.parseSpellList(fetched.text, url, maximumLevel);
     if (!entries.length) throw new Error("No spell links were found at or below that level.");
 
-    const normalize = value => this.clean(value).toLowerCase().replace(/[^a-z0-9]/g, "");
     const classId = String(options.classId || "");
     const className = String(options.className || "");
-    const existingNames = new Set(actor.items
-      .filter(item => item.type === "spell" && (
-        String(item.system.classId || "") === classId ||
-        (!item.system.classId && String(item.system.className || item.system.school || "").toLowerCase() === className.toLowerCase())
-      ))
-      .map(item => normalize(item.name)));
+    const existingClassSpells = actor.items.filter(item => item.type === "spell" && (
+      String(item.system.classId || "") === classId ||
+      (!item.system.classId && normalizeNameForDedup(item.system.className || item.system.school || "") === normalizeNameForDedup(className))
+    ));
     const existingUrls = new Set(actor.items
       .filter(item => item.type === "spell")
-      .map(item => String(item.system.sourceUrl || "").replace(/^http:/, "https:"))
+      .map(item => normalizeUrlForDedup(item.system.sourceUrl || ""))
       .filter(Boolean));
 
     let imported = 0;
     let skipped = 0;
     const failures = [];
     for (const entry of entries) {
-      if (existingUrls.has(entry.url)) { skipped++; continue; }
+      if (existingUrls.has(normalizeUrlForDedup(entry.url))) { skipped++; continue; }
       try {
         const spellPage = await this.fetchPage(entry.url);
+        const spellJson = this.extractJsonEntry(spellPage.text, entry.url);
+        if (spellJson) {
+          const created = await this.importJsonEntry(spellJson, entry.url, actor, { classId, className, featureType: "spell" });
+          if (created) existingClassSpells.push(created);
+          existingUrls.add(normalizeUrlForDedup(entry.url));
+          imported++;
+          continue;
+        }
         const parsed = this.parseClassFeature(spellPage.text, entry.url, {
           classId, className, featureType:"spell"
         });
-        if (existingNames.has(normalize(parsed.name))) { skipped++; continue; }
+        if (existingClassSpells.some(existing => matchesExistingItem(existing, parsed))) { skipped++; continue; }
         parsed.level = entry.level;
-        await this.createClassFeature(parsed, actor);
-        existingNames.add(normalize(parsed.name));
-        existingUrls.add(entry.url);
+        const created = await this.createClassFeature(parsed, actor);
+        existingClassSpells.push(created || { name: parsed.name, system: { slug: parsed.slug, sourceUrl: parsed.sourceUrl } });
+        existingUrls.add(normalizeUrlForDedup(entry.url));
         imported++;
       } catch (error) {
         console.warn(`Sword World 2.5 | Could not import ${entry.url}`, error);
@@ -219,19 +310,70 @@ export class SW25Importer {
       .replace(/&nbsp;|&#160;/gi, " ")
       .replace(/[ \t]+/g, " ")
       .trim();
-    const allLines = String(input ?? "")
-      .replace(/<\/(?:p|div|h[1-6]|li|tr)>/gi, "\n")
-      .replace(/\r/g, "")
-      .split("\n").map(strip).filter(Boolean);
-    const slugName = decodeURIComponent(new URL(url).pathname.split(":").pop() || "")
-      .replace(/[-_]+/g, " ").replace(/\b\w/g, character => character.toUpperCase());
+
+    let allLines;
+    let htmlTitle = "";
+    if (isHtmlDocument(input)) {
+      const doc = parseHtmlDom(input);
+      if (doc) {
+        htmlTitle = strip(
+          doc.querySelector("#page-title")?.textContent ||
+          doc.querySelector("meta[property='og:title']")?.getAttribute?.("content") ||
+          doc.title ||
+          ""
+        ).replace(/\s+-\s+Sword World 2\.5 Reference Wiki.*$/i, "");
+        const content = extractContentRoot(doc);
+        if (content) {
+          // Flatten HTML tables into lines before reading textContent so
+          // Power tables and special damage bands remain single-line tokens.
+          for (const table of [...content.querySelectorAll("table")]) {
+            const grid = extractHtmlTableGrid(table, strip);
+            const tableText = grid.map(cells => cells.join(" ")).join("\n");
+            const replacement = doc.createElement ? doc.createElement("div") : null;
+            if (replacement && table.replaceWith) {
+              replacement.textContent = `\n${tableText}\n`;
+              table.replaceWith(replacement);
+            }
+          }
+          const rawHtmlText = content.innerHTML || content.textContent || "";
+          allLines = rawHtmlText
+            .replace(/<br\s*\/?>/gi, "\n")
+            .replace(/<\/(?:p|div|h[1-6]|li|tr)>/gi, "\n")
+            .replace(/\r/g, "")
+            .split("\n")
+            .map(strip)
+            .filter(Boolean);
+        }
+      }
+      if (!allLines) {
+        const scoped = String(input ?? "").replace(/^[\s\S]*?<div[^>]+id=["']page-content["'][^>]*>/i, "");
+        allLines = scoped
+          .replace(/<\/(?:p|div|h[1-6]|li|tr)>/gi, "\n")
+          .replace(/\r/g, "")
+          .split("\n").map(strip).filter(Boolean);
+      }
+    } else {
+      allLines = String(input ?? "")
+        .replace(/<\/(?:p|div|h[1-6]|li|tr)>/gi, "\n")
+        .replace(/\r/g, "")
+        .split("\n").map(strip).filter(Boolean);
+    }
+
+    const slugName = (() => {
+      try {
+        return decodeURIComponent(new URL(url).pathname.split(":").pop() || "")
+          .replace(/[-_]+/g, " ").replace(/\b\w/g, character => character.toUpperCase());
+      } catch {
+        return "Class Feature";
+      }
+    })();
     const createPageAt = allLines.findIndex(line => /^#{1,6}\s*Create a Page$/i.test(line));
     const pageLines = createPageAt >= 0 ? allLines.slice(createPageAt + 1) : allLines;
     const footerAt = pageLines.findIndex(line => /^(?:Help|Terms of Service|Privacy Policy|Report a bug)(?:\b|\|)/i.test(line));
     const lines = footerAt >= 0 ? pageLines.slice(0, footerAt) : pageLines;
     const ignoredTitles = /^(?:title:|url source:|markdown content:|sword world 2\.5 reference wiki$|site navigation$|create a page$|home$)/i;
     const titleLine = allLines.find(line => /^Title:\s*/i.test(line));
-    const readerTitle = strip(String(titleLine || "").replace(/^Title:\s*/i, "").replace(/\s+-\s+Sword World 2\.5 Reference Wiki.*$/i, ""));
+    const readerTitle = strip(String(titleLine || "").replace(/^Title:\s*/i, "").replace(/\s+-\s+Sword World 2\.5 Reference Wiki.*$/i, "")) || htmlTitle;
     const firstPageLine = lines.find(line => !/^#{1,6}\s/.test(line) && !ignoredTitles.test(line));
     const heading = lines.find(line => /^#{1,6}\s+/.test(line) && !ignoredTitles.test(line.replace(/^#{1,6}\s+/, "")));
     const name = (readerTitle && !/^Sword World 2\.5 Reference Wiki$/i.test(readerTitle))
@@ -305,14 +447,21 @@ export class SW25Importer {
       line !== name && line !== heading && line !== titleLine && !ignoredTitles.test(line) &&
       !/^#{1,6}\s+/.test(line) && !metadataPatterns.test(line) &&
       !/^(?:this is sw2\.0 content|source:|click here|return to list)/i.test(line) &&
+      !(hasPowerTable && (line === lines[powerHeaderAt] || line === lines[powerHeaderAt + 1])) &&
       !new RegExp(`^(?:${options.featureType || "ability"}),`, "i").test(line)
     ).join("\n\n").trim();
+    const featureType = options.featureType || "ability";
+    const magicSchool = featureType === "spell"
+      ? inferMagicSchool({ requirement, className: options.className, school: options.className, metadata, url })
+      : "";
     return {
+      slug: slugFromUrl(url) || normalizeSlug(name),
       name,
-      type: options.featureType === "spell" ? "spell" : "ability",
+      type: featureType === "spell" ? "spell" : "ability",
       classId: options.classId || "",
       className: options.className || "",
-      featureType: options.featureType || "ability",
+      featureType,
+      magicSchool,
       requirement,
       cost,
       mpCost: Number(String(mp).match(/\d+/)?.[0] || 0),
@@ -330,38 +479,109 @@ export class SW25Importer {
   }
 
   static async createClassFeature(parsed, actor) {
+    const slug = normalizeSlug(parsed.slug || slugFromUrl(parsed.sourceUrl) || parsed.name);
+    const magicSchool = parsed.type === "spell"
+      ? inferMagicSchool({
+          magicSchool: parsed.magicSchool,
+          requirement: parsed.requirement,
+          school: parsed.school || parsed.className,
+          className: parsed.className,
+          metadata: parsed.metadata,
+          url: parsed.sourceUrl
+        })
+      : "";
     const system = {
-      source: "class",
-      classId: parsed.classId,
-      className: parsed.className,
-      featureType: parsed.featureType,
-      requirement: parsed.requirement,
-      cost: parsed.cost,
-      mpCost: parsed.mpCost,
-      power: parsed.power,
-      powerTable: parsed.powerTable,
-      critical: parsed.critical,
-      criticalModifier: parsed.criticalModifier,
-      hasPowerTable: parsed.hasPowerTable,
+      slug,
+      source: parsed.source || "class",
+      classId: parsed.classId || "",
+      className: parsed.className || "",
+      featureType: parsed.featureType || (parsed.type === "spell" ? "spell" : "ability"),
+      requirement: parsed.requirement || "",
+      cost: parsed.cost || "",
+      mpCost: Number(parsed.mpCost ?? 0),
+      power: Number(parsed.power ?? 0),
+      powerTable: parsed.powerTable || {},
+      critical: Number(parsed.critical ?? 0),
+      criticalModifier: Number(parsed.criticalModifier ?? 0),
+      hasPowerTable: Boolean(parsed.hasPowerTable),
       specialDamageBands: parsed.specialDamageBands || [],
-      school: parsed.className,
-      level: Number(parsed.level ?? String(parsed.requirement).match(/\d+/)?.[0] ?? 1),
-      metadata: parsed.metadata,
-      resourceData: parsed.resourceData,
-      description: parsed.description,
-      sourceUrl: parsed.sourceUrl
+      school: parsed.school || parsed.className || "",
+      magicSchool,
+      level: Number(parsed.level ?? String(parsed.requirement || "").match(/\d+/)?.[0] ?? 1),
+      metadata: parsed.metadata || "",
+      resourceData: parsed.resourceData || {},
+      description: this.sanitizeHtml(parsed.description || ""),
+      sourceUrl: parsed.sourceUrl || ""
     };
     if (!actor) return Item.create({ name:parsed.name, type:parsed.type, system });
     const existing = actor.items.find(item =>
-      item.type === parsed.type && item.name.toLowerCase() === parsed.name.toLowerCase() &&
+      item.type === parsed.type &&
+      matchesExistingItem(item, { name: parsed.name, slug, sourceUrl: parsed.sourceUrl }) &&
       String(item.system.classId || "") === String(parsed.classId || "")
     );
     if (existing) {
-      await existing.update(Object.fromEntries(Object.entries(system).map(([key, value]) => [`system.${key}`, value])));
+      await existing.update({
+        name: parsed.name,
+        ...Object.fromEntries(Object.entries(system).map(([key, value]) => [`system.${key}`, value]))
+      });
       return existing;
     }
     const [created] = await actor.createEmbeddedDocuments("Item", [{ name: parsed.name, type: parsed.type, system }]);
     return created;
+  }
+
+  static allowedWikiDomains() {
+    const defaults = ["sw25.wikidot.com", "www.sw25.wikidot.com"];
+    let raw = "";
+    try {
+      raw = String(globalThis.game?.settings?.get?.("sword-world-25", "allowedWikiDomains") ?? "");
+    } catch {
+      raw = "";
+    }
+    const parsed = raw
+      .split(/[,;\n]+/)
+      .map(entry => entry.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase())
+      .filter(Boolean);
+    return parsed.length ? [...new Set(parsed)] : defaults;
+  }
+
+  static isWikidotHost(urlOrHost) {
+    let hostname = "";
+    if (urlOrHost && typeof urlOrHost === "object" && "hostname" in urlOrHost) {
+      hostname = String(urlOrHost.hostname || "").toLowerCase();
+    } else if (typeof urlOrHost === "string" && urlOrHost.includes("://")) {
+      try {
+        hostname = new URL(urlOrHost).hostname.toLowerCase();
+      } catch {
+        hostname = "";
+      }
+    } else {
+      hostname = String(urlOrHost || "").toLowerCase();
+    }
+    return hostname === "sw25.wikidot.com" || hostname === "www.sw25.wikidot.com";
+  }
+
+  static isAllowedHostname(hostname = "") {
+    const host = String(hostname || "").toLowerCase().trim();
+    if (!host) return false;
+    const allowed = this.allowedWikiDomains();
+    return allowed.includes(host) || allowed.includes(host.replace(/^www\./, ""));
+  }
+
+  static customCorsProxyUrl() {
+    try {
+      return String(globalThis.game?.settings?.get?.("sword-world-25", "corsProxyUrl") ?? "").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  static buildProxyUrl(proxyBase, targetUrl) {
+    const base = String(proxyBase || "").trim();
+    if (!base) return targetUrl;
+    if (base.includes("{url}")) return base.replaceAll("{url}", encodeURIComponent(targetUrl));
+    if (base.endsWith("=")) return `${base}${encodeURIComponent(targetUrl)}`;
+    return `${base.replace(/\/?$/, "/")}${targetUrl}`;
   }
 
   static normalizeUrl(value) {
@@ -369,10 +589,13 @@ export class SW25Importer {
     let url;
     try { url = new URL(value); }
     catch { throw new Error("That is not a valid URL."); }
-    if (!["sw25.wikidot.com", "www.sw25.wikidot.com"].includes(url.hostname.toLowerCase())) {
-      throw new Error("This importer currently accepts sw25.wikidot.com pages only.");
+    if (!["http:", "https:"].includes(url.protocol)) {
+      throw new Error("Only HTTP and HTTPS URLs are supported.");
     }
-    url.protocol = "https:";
+    if (!this.isAllowedHostname(url.hostname)) {
+      throw new Error(`This URL host (${url.hostname}) is not in the allowed Wiki domains (${this.allowedWikiDomains().join(", ")}).`);
+    }
+    if (this.isWikidotHost(url)) url.protocol = "https:";
     return url.toString();
   }
 
@@ -397,32 +620,76 @@ export class SW25Importer {
     ])];
   }
 
+  static isValidJsonPayload(text = "") {
+    const trimmed = String(text ?? "").trim();
+    if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return false;
+    try {
+      JSON.parse(trimmed);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   static async fetchPage(url) {
+    const errors = [];
+    const wikidot = this.isWikidotHost(url);
+    const customProxy = this.customCorsProxyUrl();
+
+    const tryHtmlOrJsonFetch = async (targetUrl, { credentials = "omit", accept = "application/json, text/html, text/plain;q=0.9" } = {}) => {
+      const response = await fetch(targetUrl, { credentials, headers: { Accept: accept } });
+      const text = await response.text();
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (this.isValidJsonPayload(text)) {
+        return { kind: "json", text, readerUrl: targetUrl };
+      }
+      if (text.length < 150 || !/<(?:html|body|table|div|script)[\s>]/i.test(text)) {
+        throw new Error("Returned an empty or invalid page.");
+      }
+      return { kind: "html", text, readerUrl: targetUrl };
+    };
+
+    if (customProxy) {
+      const proxied = this.buildProxyUrl(customProxy, url);
+      try {
+        return await tryHtmlOrJsonFetch(proxied);
+      } catch (error) {
+        errors.push(`${proxied}: ${error.message}`);
+      }
+    }
+
+    if (!wikidot) {
+      // Custom / self-hosted Chinese wikis or JSON endpoints: try direct fetch first.
+      try {
+        return await tryHtmlOrJsonFetch(url, { credentials: "same-origin" });
+      } catch (error) {
+        errors.push(`${url}: ${error.message}`);
+      }
+      const proxyUrl = `https://proxy.cors.dev/${url}`;
+      try {
+        return await tryHtmlOrJsonFetch(proxyUrl);
+      } catch (error) {
+        errors.push(`${proxyUrl}: ${error.message}`);
+      }
+      throw new Error(`Could not download the page. ${errors.join(" | ")}`);
+    }
+
     // Wikidot does not expose CORS headers. Fetch its original HTML through a
     // CORS-aware proxy first so imports do not depend on Jina's browser-facing
-    // Cloudflare challenge. normalizeUrl restricts this to the SW25 wiki.
-    const proxyUrl = `https://proxy.cors.dev/${url}`;
-    const targets = this.readerTargets(url);
-
-    const errors = [];
-    try {
-      const response = await fetch(proxyUrl, {
-        credentials: "omit",
-        headers: { Accept: "text/html, text/plain;q=0.9" }
-      });
-      const text = await response.text();
-      if (!response.ok) throw new Error(`Proxy returned ${response.status}.`);
-      if (text.length < 150 || !/<(?:html|body|table|div)[\s>]/i.test(text)) {
-        throw new Error("Proxy returned an empty or invalid page.");
+    // Cloudflare challenge.
+    const parsed = new URL(url);
+    const httpFallbackUrl = `http://${parsed.host}${parsed.pathname}${parsed.search}`;
+    for (const proxyTarget of [`https://proxy.cors.dev/${url}`, `https://proxy.cors.dev/${httpFallbackUrl}`]) {
+      try {
+        return await tryHtmlOrJsonFetch(proxyTarget, { accept: "text/html, text/plain;q=0.9" });
+      } catch (error) {
+        errors.push(`${proxyTarget}: ${error.message}`);
       }
-      return { kind: "html", text, readerUrl: proxyUrl };
-    } catch (error) {
-      errors.push(`${proxyUrl}: ${error.message}`);
     }
 
     // Retain the reader variants as fallbacks for installations where the
     // proxy is unavailable or a page needs Reader's Markdown conversion.
-    for (const readerUrl of targets) {
+    for (const readerUrl of this.readerTargets(url)) {
       try {
         const response = await fetch(readerUrl, {
           credentials: "omit",
@@ -439,12 +706,9 @@ export class SW25Importer {
       }
     }
 
-    // This will usually be blocked by CORS, but is useful on installations
-    // whose reverse proxy permits the wiki directly.
+    // Direct fallback for installations whose reverse proxy permits the wiki.
     try {
-      const response = await fetch(url, { headers: { Accept: "text/html" } });
-      if (!response.ok) throw new Error(`Wiki returned ${response.status}.`);
-      return { kind: "html", text: await response.text(), readerUrl: url };
+      return await tryHtmlOrJsonFetch(url, { credentials: "omit", accept: "text/html" });
     } catch (error) {
       errors.push(`${url}: ${error.message}`);
     }
@@ -452,14 +716,266 @@ export class SW25Importer {
     throw new Error(`Could not download the page. ${errors.join(" | ")}`);
   }
 
+  static extractJsonEntry(text = "", url = "") {
+    const raw = String(text ?? "");
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+
+    let isJsonEndpoint = false;
+    try {
+      isJsonEndpoint = /\.json$/i.test(new URL(url).pathname);
+    } catch {
+      isJsonEndpoint = false;
+    }
+
+    if (isJsonEndpoint || trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      try {
+        return JSON.parse(trimmed);
+      } catch {
+        // Fall through to HTML script extraction if not valid JSON.
+      }
+    }
+
+    const doc = parseHtmlDom(raw);
+    const scriptNode = doc?.querySelector?.('script#sw25-entry[type="application/json"]');
+    if (scriptNode?.textContent) {
+      try {
+        return JSON.parse(scriptNode.textContent.trim());
+      } catch {
+        return null;
+      }
+    }
+
+    const match = raw.match(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi);
+    if (match) {
+      for (const tag of match) {
+        const openTagMatch = tag.match(/^<script\b([^>]*)>([\s\S]*?)<\/script>$/i);
+        if (!openTagMatch) continue;
+        const attrs = openTagMatch[1] || "";
+        const hasId = /\bid\s*=\s*["']sw25-entry["']/i.test(attrs);
+        const hasType = /\btype\s*=\s*["']application\/json["']/i.test(attrs);
+        if (hasId && hasType) {
+          try {
+            return JSON.parse(openTagMatch[2].trim());
+          } catch {
+            return null;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  static async importJsonEntry(payload, url = "", actor = null, options = {}) {
+    if (!payload) throw new Error("Empty JSON import payload.");
+    if (Array.isArray(payload)) {
+      const results = [];
+      for (const entry of payload) results.push(await this.importJsonEntry(entry, url, actor, options));
+      return results;
+    }
+    if (Array.isArray(payload.entries)) {
+      const results = [];
+      for (const entry of payload.entries) results.push(await this.importJsonEntry(entry, url, actor, options));
+      return results;
+    }
+
+    const type = String(payload.type || options.featureType || "").trim().toLowerCase();
+    const name = String(payload.name || "").trim();
+    if (!type || !name) throw new Error("JSON entry must include both 'type' and 'name'.");
+
+    const rawSystem = foundry?.utils?.deepClone ? foundry.utils.deepClone(payload.system || {}) : { ...(payload.system || {}) };
+    const slug = normalizeSlug(payload.slug || rawSystem.slug || slugFromUrl(url) || name);
+    const sourceUrl = String(rawSystem.sourceUrl || url || "");
+    const cleanDescription = this.sanitizeHtml(rawSystem.description ?? payload.description ?? "");
+
+    if (type === "monster") {
+      if (!actor || actor.type !== "monster") throw new Error("Monster pages must be imported onto a Monster actor.");
+      const monsterSystem = {
+        ...rawSystem,
+        slug,
+        sourceUrl,
+        description: cleanDescription,
+        uniqueSkills: Array.isArray(rawSystem.uniqueSkills)
+          ? rawSystem.uniqueSkills.map(skill => ({ ...skill, description: this.sanitizeHtml(skill?.description || "") }))
+          : []
+      };
+      const updatePayload = { name, system: monsterSystem };
+      if (payload.img) updatePayload.img = payload.img;
+      await actor.update(updatePayload);
+      actor.sheet?.render(false);
+      return actor;
+    }
+
+    if (type === "race") {
+      const abilities = Array.isArray(payload.abilities)
+        ? payload.abilities.map(ability => ({
+            ...ability,
+            slug: normalizeSlug(ability.slug || ability.name),
+            description: this.sanitizeHtml(ability.description || "")
+          }))
+        : [];
+      return this.createRace({
+        slug,
+        name,
+        sourceUrl,
+        description: cleanDescription,
+        languages: rawSystem.languages || "",
+        restrictedClasses: rawSystem.restrictedClasses || "",
+        lifespan: rawSystem.lifespan || "",
+        soulscars: Number(rawSystem.soulscars ?? 0),
+        corrections: rawSystem.corrections || { a: "", b: "", c: "", d: "", e: "", f: "" },
+        backgrounds: rawSystem.backgrounds || "",
+        backgroundTables: Array.isArray(payload.backgroundTables) ? payload.backgroundTables : [],
+        rawText: rawSystem.rawText || "",
+        abilities
+      }, actor);
+    }
+
+    if (type === "class") {
+      const classSlug = canonicalClassSlug(payload.slug || rawSystem.slug || slugFromUrl(sourceUrl) || name);
+      return this.createClass({
+        ...rawSystem,
+        slug: classSlug,
+        name,
+        sourceUrl,
+        category: rawSystem.category || "A",
+        classType: rawSystem.classType || classTypeForSlug(classSlug) || "Other",
+        description: cleanDescription
+      }, actor);
+    }
+
+    if (type === "feat") {
+      return this.createFeat({
+        slug,
+        name,
+        category: rawSystem.category || "combat",
+        className: rawSystem.className || "",
+        prerequisite: rawSystem.prerequisite || "None",
+        use: rawSystem.use || "",
+        summary: rawSystem.summary || "",
+        description: cleanDescription,
+        defenseModifier: Number(rawSystem.defenseModifier ?? featureDefenseModifier({ name, system: { slug } })) || 0,
+        sourceUrl,
+        rawText: rawSystem.rawText || ""
+      }, actor);
+    }
+
+    if (type === "spell" || type === "ability") {
+      const featureType = rawSystem.featureType || (type === "spell" ? "spell" : (options.featureType || "ability"));
+      const classId = rawSystem.classId || options.classId || "";
+      const className = rawSystem.className || rawSystem.school || options.className || "";
+      return this.createClassFeature({
+        ...rawSystem,
+        slug,
+        name,
+        type,
+        source: rawSystem.source || (type === "ability" && !classId && !className ? "racial" : "class"),
+        classId,
+        className,
+        school: rawSystem.school || className,
+        featureType,
+        magicSchool: rawSystem.magicSchool || (type === "spell" ? inferMagicSchool({ ...rawSystem, className, url: sourceUrl }) : ""),
+        description: cleanDescription,
+        sourceUrl
+      }, actor);
+    }
+
+    if (type === "weapon") {
+      const powerTable = Object.fromEntries(
+        Array.from({ length: 10 }, (_, idx) => [String(idx + 3), Number(rawSystem.powerTable?.[String(idx + 3)] ?? 0) || 0])
+      );
+      return this.createWeapons([{
+        ...rawSystem,
+        slug,
+        name,
+        powerTable,
+        notes: rawSystem.notes || "",
+        description: cleanDescription,
+        sourceUrl
+      }], actor);
+    }
+
+    if (type === "armour") {
+      const system = {
+        slug,
+        equipped: Boolean(rawSystem.equipped ?? actor),
+        evasion: Number(rawSystem.evasion ?? 0),
+        defence: Number(rawSystem.defence ?? 0),
+        magicalDefence: Number(rawSystem.magicalDefence ?? 0),
+        quantity: Number(rawSystem.quantity ?? 1),
+        minStrength: Number(rawSystem.minStrength ?? 0),
+        notes: rawSystem.notes || "",
+        description: cleanDescription || this.sanitizeHtml(rawSystem.notes || ""),
+        racialGearRace: rawSystem.racialGearRace || "",
+        sourceUrl
+      };
+      if (!actor) return Item.create({ name, type: "armour", system });
+      const existing = actor.items.find(item => item.type === "armour" && matchesExistingItem(item, { name, slug, sourceUrl }));
+      if (existing) {
+        await existing.update({
+          name,
+          ...Object.fromEntries(Object.entries(system).map(([field, val]) => [`system.${field}`, val]))
+        });
+        return existing;
+      }
+      const [created] = await actor.createEmbeddedDocuments("Item", [{ name, type: "armour", system }]);
+      actor.sheet?.render(false);
+      return created;
+    }
+
+    if (type === "equipment") {
+      const notes = rawSystem.notes || "";
+      const hasPowerTable = Boolean(rawSystem.hasPowerTable);
+      const explicitRecovery = String(rawSystem.recoveryResource || "").trim().toLowerCase();
+      const inferredRecovery = explicitRecovery === "hp" || explicitRecovery === "mp"
+        ? explicitRecovery
+        : (hasPowerTable || /(?:restore|recover|回復|恢復)[^.!。\n]*\b(?:HP|MP)\b/i.test(`${name} ${notes} ${cleanDescription}`)
+            ? recoveryResource({ name, system: { slug, notes, description: cleanDescription } })
+            : "");
+      return this.createEquipment({
+        ...rawSystem,
+        slug,
+        name,
+        recoveryResource: inferredRecovery,
+        notes: notes || cleanDescription,
+        description: cleanDescription || notes,
+        sourceUrl
+      }, actor);
+    }
+
+    if (type === "skill") {
+      const system = {
+        slug,
+        level: Number(rawSystem.level ?? 1),
+        description: cleanDescription
+      };
+      if (!actor) return Item.create({ name, type: "skill", system });
+      const existing = actor.items.find(item => item.type === "skill" && matchesExistingItem(item, { name, slug, sourceUrl }));
+      if (existing) {
+        await existing.update({ name, "system.slug": slug, "system.level": system.level, "system.description": system.description });
+        return existing;
+      }
+      const [created] = await actor.createEmbeddedDocuments("Item", [{ name, type: "skill", system }]);
+      return created;
+    }
+
+    throw new Error(`Unsupported JSON entry type: ${type}`);
+  }
+
   static async importUrl(value, actor = null) {
     const url = this.normalizeUrl(value);
     const slug = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
     const fetched = await this.fetchPage(url);
 
+    const jsonEntry = this.extractJsonEntry(fetched.text, url);
+    if (jsonEntry) {
+      return this.importJsonEntry(jsonEntry, url, actor);
+    }
+
     if (slug.startsWith("monster:")) {
       if (!actor || actor.type !== "monster") throw new Error("Monster pages must be imported onto a Monster actor.");
       const parsed = parseMonsterPage(fetched.text, url);
+      if (parsed.system?.description) parsed.system.description = this.sanitizeHtml(parsed.system.description);
       await actor.update({ name: parsed.name, system: parsed.system });
       actor.sheet?.render(false);
       return actor;
@@ -618,25 +1134,30 @@ export class SW25Importer {
   }
 
   static equipmentDocuments(equipment = {}) {
+    const slug = normalizeSlug(equipment.slug || equipment.name);
+    const notes = equipment.notes || "";
+    const description = this.sanitizeHtml(equipment.description ?? notes);
     const baseSystem = {
+      slug,
       quantity:1,
       equipped:false,
       consumable:Boolean(equipment.consumable),
-      category:equipment.category,
-      stance:equipment.stance,
-      price:equipment.price,
-      priceText:equipment.priceText,
-      reputationRequirement:equipment.reputationRequirement,
+      recoveryResource:equipment.recoveryResource || "",
+      category:equipment.category || "",
+      stance:equipment.stance || "-",
+      price:Number(equipment.price ?? 0),
+      priceText:equipment.priceText || "",
+      reputationRequirement:Number(equipment.reputationRequirement ?? 0),
       hasPowerTable:Boolean(equipment.hasPowerTable),
       power:Number(equipment.power ?? 0),
       powerTable:equipment.powerTable || {},
       critical:Number(equipment.critical ?? 0),
       additionalDamage:Number(equipment.additionalDamage ?? 0),
-      notes:equipment.notes,
-      description:equipment.notes,
-      sourceUrl:equipment.sourceUrl
+      notes,
+      description,
+      sourceUrl:equipment.sourceUrl || ""
     };
-    if (String(equipment.name || "").trim().toLowerCase() !== "adventurer set") {
+    if (String(equipment.name || "").trim().toLowerCase() !== "adventurer set" && slug !== "adventurer-set") {
       return [{ name:equipment.name, type:"equipment", system:baseSystem }];
     }
 
@@ -654,6 +1175,8 @@ export class SW25Importer {
       type:"equipment",
       system:{
         ...baseSystem,
+        slug: normalizeSlug(part.name),
+        recoveryResource: "",
         quantity:part.quantity ?? 1,
         consumable:Boolean(part.consumable),
         category:"Adventurer Set",
@@ -1222,14 +1745,14 @@ export class SW25Importer {
     const tableOptions=tables.map((t,i)=>`<option value="${i}">${t.name} (${t.items.length})</option>`).join("");
     const content=`<form><div class="form-group"><label>${localize("SW25.Dialogs.ArmourTable", "Armour Table")}</label><select name="table">${tableOptions}</select></div></form>`;
     const tableIndex=await new Promise(resolve=>new Dialog({title:localize("SW25.Dialogs.ChooseArmourTable", "Choose Armour Table"),content,buttons:{next:{label:localize("SW25.Common.Next", "Next"),callback:h=>resolve(Number(h.find('[name=table]').val()))},cancel:{label:localize("SW25.Common.Cancel", "Cancel"),callback:()=>resolve(null)}},default:"next",close:()=>resolve(null)}).render(true));
-    if (tableIndex===null) return {name:"Armour import cancelled"};
+    if (tableIndex===null) return null;
     const table=tables[tableIndex];
     if (!table?.items?.length) throw new Error(`No armour or shield entries were found in ${table?.name || "the selected table"}.`);
     const rows=table.items.map((item,i)=>`<option value="${i}">${format("SW25.Dialogs.ArmourOptionSummary", { name: item.name, minStrength: item.minStrength, evasion: item.evasion, defence: item.defence }, `${item.name} — Min STR ${item.minStrength}, Evasion ${item.evasion}, Defense ${item.defence}`)}</option>`).join("");
     const chosen=await new Promise(resolve=>new Dialog({title:table.name,content:`<form><div class="form-group"><label>${localize("SW25.Dialogs.Armour", "Armour")}</label><select name="item">${rows}</select></div></form>`,buttons:{import:{label:localize("SW25.Common.Import", "Import"),callback:h=>resolve(Number(h.find('[name=item]').val()))},cancel:{label:localize("SW25.Common.Cancel", "Cancel"),callback:()=>resolve(null)}},default:"import",close:()=>resolve(null)}).render(true));
-    if (chosen===null) return {name:"Armour import cancelled"};
+    if (chosen===null) return null;
     const item=table.items[chosen];
-    const document={name:item.name,type:"armour",system:{minStrength:item.minStrength,evasion:item.evasion,defence:item.defence,magicalDefence:item.magicalDefence,notes:item.notes,description:item.notes,equipped:Boolean(actor),sourceUrl}};
+    const document={name:item.name,type:"armour",system:{slug:normalizeSlug(item.name),minStrength:item.minStrength,evasion:item.evasion,defence:item.defence,magicalDefence:item.magicalDefence,notes:item.notes,description:this.sanitizeHtml(item.notes),equipped:Boolean(actor),sourceUrl}};
     const created=actor ? (await actor.createEmbeddedDocuments("Item",[document]))[0] : await Item.create(document);
     actor?.sheet?.render(false); return created;
   }
@@ -1383,11 +1906,13 @@ export class SW25Importer {
 
   static async createClass(parsed, actor) {
     const importedName = this.preferredClassName(parsed.name || "Imported Class");
+    const slug = canonicalClassSlug(parsed.slug || slugFromUrl(parsed.sourceUrl) || importedName);
     const system = {
+      slug,
       category: parsed.category || "A",
       sourceUrl: parsed.sourceUrl || "",
-      classType: parsed.classType || "",
-      description: parsed.description || "",
+      classType: parsed.classType || classTypeForSlug(slug) || "",
+      description: this.sanitizeHtml(parsed.description || ""),
       weaponRestrictions: parsed.weaponRestrictions || "",
       armourRestrictions: parsed.armourRestrictions || "",
       shieldRestrictions: parsed.shieldRestrictions || "",
@@ -1397,14 +1922,13 @@ export class SW25Importer {
     };
 
     if (!actor) {
-      return Item.create({ name: importedName, type: "class", system: { ...system, level: 1 } });
+      return Item.create({ name: importedName, type: "class", system: { ...system, level: Number(parsed.level ?? 1) } });
     }
 
-    const key = value => {
-      const normalized = this.clean(value).toLowerCase().replace(/[^a-z0-9]/g, "");
-      return normalized === "grappler" ? "martialartist" : normalized;
-    };
-    const existing = actor.items.find(item => item.type === "class" && key(item.name) === key(importedName));
+    const existing = actor.items.find(item =>
+      item.type === "class" &&
+      matchesExistingItem(item, { name: importedName, slug, sourceUrl: parsed.sourceUrl })
+    );
     let item;
     if (existing) {
       await existing.update({
@@ -1417,7 +1941,7 @@ export class SW25Importer {
       [item] = await actor.createEmbeddedDocuments("Item", [{
         name: importedName,
         type: "class",
-        system: { ...system, level: 1 }
+        system: { ...system, level: Number(parsed.level ?? 1) }
       }]);
     }
 
@@ -1560,15 +2084,18 @@ export class SW25Importer {
   }
 
   static async createFeat(parsed, actor = null) {
+    const slug = normalizeSlug(parsed.slug || slugFromUrl(parsed.sourceUrl) || parsed.name);
     const system = {
-      category: "combat",
+      slug,
+      category: parsed.category || "combat",
+      className: parsed.className || "",
       prerequisite: parsed.prerequisite || "None",
       use: parsed.use || "",
       summary: parsed.summary || "",
-      description: parsed.description || parsed.summary || "",
+      description: this.sanitizeHtml(parsed.description || parsed.summary || ""),
       sourceUrl: parsed.sourceUrl || "",
-      rawText: parsed.rawText || ""
-      ,defenseModifier: Number(parsed.defenseModifier ?? defaultFeatureDefenseModifier(parsed.name)) || 0
+      rawText: parsed.rawText || "",
+      defenseModifier: Number(parsed.defenseModifier ?? defaultFeatureDefenseModifier(slug || parsed.name)) || 0
     };
 
     if (!actor) {
@@ -1579,12 +2106,9 @@ export class SW25Importer {
       });
     }
 
-    const key = value => this.clean(value)
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "");
-
-    const existing = actor.items.find(
-      item => item.type === "feat" && key(item.name) === key(parsed.name)
+    const existing = actor.items.find(item =>
+      item.type === "feat" &&
+      matchesExistingItem(item, { name: parsed.name, slug, sourceUrl: parsed.sourceUrl })
     );
 
     let item;
@@ -1711,18 +2235,173 @@ export class SW25Importer {
     );
 
     const blankPowerTable = () => Object.fromEntries(
-      Array.from({ length: 10 }, (_, index) => [String(index + 3), "-"])
+      Array.from({ length: 10 }, (_, index) => [String(index + 3), 0])
     );
 
     const criticalValue = token => {
       if (circled[token] !== undefined) return circled[token];
-      const numeric = Number(token);
-      if (Number.isFinite(numeric)) return numeric;
+      const cleanedToken = String(token ?? "").replace(/[＋+]/g, "").trim();
+      const numeric = Number(cleanedToken);
+      if (cleanedToken && Number.isFinite(numeric)) return numeric;
       const unicodeIndex = "③④⑤⑥⑦⑧⑨⑩⑪⑫".indexOf(String(token));
       if (unicodeIndex >= 0) return unicodeIndex + 3;
       const mojibakeSuffix = { "¢": 3, "£": 4, "¤": 5, "¥": 6, "¦": 7, "§": 8, "¨": 9, "©": 10, "ª": 11, "«": 12 };
       return mojibakeSuffix[String(token).slice(-1)] ?? 10;
     };
+
+    const parseModifier = token => {
+      const cleaned = cleanLine(token).replace(/[＋]/g, "+").replace(/[−–—]/g, "-").trim();
+      if (!cleaned || /^[-—–]$/.test(cleaned)) return 0;
+      return Number(cleaned) || 0;
+    };
+
+    const parsePrice = token => {
+      const cleaned = cleanLine(token).replace(/,/g, "").replace(/\s*\(Not for Sale\)\s*/ig, "").trim();
+      return Number(cleaned.match(/\d+/)?.[0] || 0) || 0;
+    };
+
+    if (isHtmlDocument(source)) {
+      const doc = parseHtmlDom(source);
+      const content = extractContentRoot(doc);
+      if (content) {
+        let currentRank = "";
+        let previousName = "";
+        const htmlRecords = [];
+        const normalizeHeader = cell => cleanLine(cell).toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9③-⑫]+/g, " ").trim();
+
+        for (const node of [...content.querySelectorAll("h1, h2, h3, h4, h5, h6, table")]) {
+          if (/^H[1-6]$/.test(node.tagName)) {
+            const rank = rankFromLine(node.textContent);
+            if (rank) {
+              currentRank = rank;
+              previousName = "";
+            }
+            continue;
+          }
+
+          const grid = extractHtmlTableGrid(node, cleanLine);
+          if (!grid.length) continue;
+
+          const headerAt = grid.findIndex(row => {
+            const joined = row.map(normalizeHeader).join(" ");
+            return /\bname\b/.test(joined) && /\bstance\b/.test(joined) && /\bcrit/.test(joined);
+          });
+          if (headerAt < 0) continue;
+
+          const headers = grid[headerAt].map(normalizeHeader);
+          const nameIndex = headers.findIndex(h => /^name$/.test(h));
+          const stanceIndex = headers.findIndex(h => /^stance$/.test(h));
+          const minStrIndex = headers.findIndex(h => /min.*str|\bstr\b/.test(h));
+          const critIndex = headers.findIndex(h => /^crit(?:ical)?$/.test(h));
+          const addDmgIndex = headers.findIndex(h => /^add(?:itional|l)?\s*dmg$|^additional damage$/.test(h));
+          const priceIndex = headers.findIndex(h => /^price$/.test(h));
+          const notesIndex = headers.findIndex(h => /^notes?|remarks?$/.test(h));
+
+          const magIndex = headers.findIndex(h => /magazine/.test(h));
+          const rangeIndex = headers.findIndex(h => /^range$/.test(h));
+          const isGunTable = magIndex >= 0 && rangeIndex >= 0;
+
+          if (isGunTable) {
+            const accIndex = headers.findIndex(h => /^acc(?:uracy)?$/.test(h));
+            for (const rawRow of grid.slice(headerAt + 1)) {
+              const cells = alignCellsToHeader(rawRow, headers.length);
+              const rawName = cleanLine(cells[nameIndex]);
+              const stance = cleanLine(cells[stanceIndex]);
+              if (!stance || /^stance$/i.test(stance)) continue;
+              const name = rawName && !/^name$/i.test(rawName) ? rawName : previousName;
+              if (!name) continue;
+              previousName = name;
+
+              htmlRecords.push({
+                slug: normalizeSlug(name),
+                name,
+                category: category || "guns",
+                rank: currentRank,
+                stance,
+                usage: stance,
+                minStrength: Number(cleanLine(cells[minStrIndex]).match(/\d+/)?.[0] || 0) || 0,
+                maxMagazine: Number(cleanLine(cells[magIndex]).match(/\d+/)?.[0] || 0) || 0,
+                accuracy: accIndex >= 0 ? parseModifier(cells[accIndex]) : 0,
+                power: 0,
+                powerTable: blankPowerTable(),
+                critical: critIndex >= 0 ? criticalValue(cells[critIndex]) : 10,
+                additionalDamage: addDmgIndex >= 0 ? parseModifier(cells[addDmgIndex]) : 0,
+                range: cleanLine(cells[rangeIndex]).replace(/\s+/g, ""),
+                price: priceIndex >= 0 ? parsePrice(cells[priceIndex]) : 0,
+                notes: notesIndex >= 0 ? this.cleanWeaponNotes(String(cells[notesIndex] || "").replace(/^[※•]\s*/, "")) : "",
+                artificerPowered: true,
+                sourceUrl: url
+              });
+            }
+            continue;
+          }
+
+          const powerIndex = headers.findIndex(h => /\bpower\b/.test(h));
+          const accIndex = headers.findIndex((h, idx) => idx !== powerIndex && /^acc/.test(h));
+          if (nameIndex < 0 || stanceIndex < 0 || minStrIndex < 0 || powerIndex < 0 || critIndex < powerIndex + 11) continue;
+
+          for (const rawRow of grid.slice(headerAt + 1)) {
+            const cells = alignCellsToHeader(rawRow, headers.length);
+            const rawName = cleanLine(cells[nameIndex]);
+            const stance = cleanLine(cells[stanceIndex]);
+            if (!stance || /^stance$/i.test(stance)) continue;
+            const name = rawName && !/^name$/i.test(rawName) ? rawName : previousName;
+            if (!name) continue;
+            previousName = name;
+
+            let accuracy = accIndex >= 0 ? parseModifier(cells[accIndex]) : 0;
+            let powerRaw = cleanLine(cells[powerIndex]);
+            if (accIndex < 0 && /\s/.test(powerRaw)) {
+              const parts = powerRaw.split(/\s+/);
+              if (parts.length >= 2) {
+                accuracy = parseModifier(parts[0]);
+                powerRaw = parts[1];
+              }
+            }
+            const power = Number(powerRaw.match(/\d+/)?.[0] || 0) || 0;
+            const powerTable = {};
+            let validTable = true;
+            for (let result = 3; result <= 12; result++) {
+              const rawVal = cleanLine(cells[powerIndex + (result - 2)]);
+              if (!/^-?\d+$/.test(rawVal)) {
+                validTable = false;
+                break;
+              }
+              powerTable[String(result)] = Number(rawVal);
+            }
+            if (!validTable) continue;
+
+            htmlRecords.push({
+              slug: normalizeSlug(name),
+              name,
+              category,
+              rank: currentRank,
+              stance,
+              usage: stance,
+              minStrength: Number(cleanLine(cells[minStrIndex]).match(/\d+/)?.[0] || 0) || 0,
+              accuracy,
+              power,
+              powerTable,
+              critical: criticalValue(cells[critIndex]),
+              additionalDamage: addDmgIndex >= 0 ? parseModifier(cells[addDmgIndex]) : 0,
+              price: priceIndex >= 0 ? parsePrice(cells[priceIndex]) : 0,
+              notes: notesIndex >= 0 ? this.cleanWeaponNotes(String(cells[notesIndex] || "").replace(/^[※•]\s*/, "")) : "",
+              artificerPowered: /(?:^|\b)guns?(?:\b|$)/i.test(category),
+              sourceUrl: url
+            });
+          }
+        }
+
+        if (htmlRecords.length) {
+          const uniqueHtml = new Map();
+          for (const record of htmlRecords) {
+            const key = `${record.rank}|${record.name}|${record.stance}|${record.minStrength}`.toLowerCase();
+            uniqueHtml.set(key, record);
+          }
+          return [...uniqueHtml.values()];
+        }
+      }
+    }
 
     // ASCII delimiters in the captured reader text are stable even when its
     // circled critical glyphs have been decoded more than once.
@@ -1764,6 +2443,7 @@ export class SW25Importer {
         const price = String(gunMatch[9] || "").replace(/,/g, "").replace(/\s*\(Not for Sale\)\s*/i, "").trim();
 
         records.push({
+          slug: normalizeSlug(name),
           name,
           category: category || "guns",
           rank: currentRank,
@@ -1823,6 +2503,7 @@ export class SW25Importer {
       );
 
       records.push({
+        slug: normalizeSlug(name),
         name,
         category,
         rank: currentRank,
@@ -1925,15 +2606,23 @@ export class SW25Importer {
   static async createWeapons(parsed = [], actor = null) {
     const primaryKeys = new Set();
     const docs = parsed.map(weapon => {
-      const groupKey = `${weapon.rank || ""}|${weapon.name}`.toLowerCase();
+      const slug = normalizeSlug(weapon.slug || weapon.name);
+      const groupKey = `${weapon.rank || ""}|${slug || normalizeNameForDedup(weapon.name)}`;
       const wrestling = String(weapon.category || "").trim().toLowerCase() === "wrestling"
         || /\/items:wrestling(?:$|[?#])/i.test(String(weapon.sourceUrl || ""));
       const inventoryPrimary = wrestling ? false : !primaryKeys.has(groupKey);
       primaryKeys.add(groupKey);
+      const powerTable = Object.fromEntries(
+        Array.from({ length: 10 }, (_, index) => [
+          String(index + 3),
+          Number(weapon.powerTable?.[String(index + 3)] ?? 0) || 0
+        ])
+      );
       return ({
       name: weapon.name,
       type: "weapon",
       system: {
+        slug,
         equipped: wrestling,
         category: weapon.category || "",
         rank: weapon.rank || "",
@@ -1948,10 +2637,11 @@ export class SW25Importer {
         maxMagazine: Number(weapon.maxMagazine) || 0,
         range: weapon.range || "",
         notes: weapon.notes || "",
+        description: this.sanitizeHtml(weapon.description || weapon.notes || ""),
         price: Number(weapon.price) || 0,
         selectedClassId: "",
         artificerPowered: Boolean(weapon.artificerPowered),
-        powerTable: weapon.powerTable || {},
+        powerTable,
         sourceUrl: weapon.sourceUrl || ""
       }
     });
@@ -1967,14 +2657,15 @@ export class SW25Importer {
     }
 
     if (actor) {
+      const weaponDedupKey = item => `${item.system?.rank || ""}|${normalizeSlug(item.system?.slug || "") || normalizeNameForDedup(item.name)}|${item.system?.stance || item.system?.usage || ""}`.toLowerCase();
       const existing = new Map(
         actor.items
           .filter(item => item.type === "weapon")
-          .map(item => [`${item.system.rank}|${item.name}|${item.system.stance || item.system.usage || ""}`.toLowerCase(), item])
+          .map(item => [weaponDedupKey(item), item])
       );
       const create = [];
       for (const doc of docs) {
-        const key = `${doc.system.rank}|${doc.name}|${doc.system.stance || doc.system.usage || ""}`.toLowerCase();
+        const key = weaponDedupKey(doc);
         const old = existing.get(key);
         if (old) {
           await old.update({
@@ -1988,6 +2679,7 @@ export class SW25Importer {
       if (create.length) await actor.createEmbeddedDocuments("Item", create);
       actor.sheet?.render(false);
       ui.notifications.info(format("SW25.Notifications.WeaponsImportedCount", { count: docs.length }, `Imported ${docs.length} weapons.`));
+      docs._weaponsNotified = true;
       return docs;
     }
 
@@ -2571,18 +3263,22 @@ export class SW25Importer {
     const oldClasses = actor.items.filter(item => item.type === "class" && item.system.backgroundImported);
     if (oldClasses.length) await actor.deleteEmbeddedDocuments("Item", oldClasses.map(item => item.id));
 
-    const classData = entry.startingClasses.map(name => ({
-      name,
-      type: "class",
-      system: {
-        level: 1,
-        category: this.classCategory(name),
-        classType: this.classType(name),
-        backgroundImported: true,
-        sourceBackground: entry.name,
-        sourceRace: raceName
-      }
-    }));
+    const classData = entry.startingClasses.map(name => {
+      const classSlug = canonicalClassSlug(name);
+      return {
+        name,
+        type: "class",
+        system: {
+          slug: classSlug,
+          level: 1,
+          category: this.classCategory(name),
+          classType: classTypeForSlug(classSlug) || this.classType(name),
+          backgroundImported: true,
+          sourceBackground: entry.name,
+          sourceRace: raceName
+        }
+      };
+    });
     if (classData.length) await actor.createEmbeddedDocuments("Item", classData);
 
     await actor.update({
@@ -2745,9 +3441,17 @@ Contractors gain the ability to release the Magitech Angel from its dormant stat
     ];
   }
 
-  static async syncRacialGear(actor, raceName, sourceUrl) {
-    if (!actor || String(raceName || "").trim().toLowerCase() !== "magitech angel") return [];
-    const documents = this.magitechAngelGearDocuments(sourceUrl);
+  static async syncRacialGear(actor, raceName, sourceUrl, raceSlug = "") {
+    const resolvedSlug = normalizeSlug(raceSlug || slugFromUrl(sourceUrl) || raceName);
+    if (!actor || (resolvedSlug !== "magitech-angel" && String(raceName || "").trim().toLowerCase() !== "magitech angel")) return [];
+    const documents = this.magitechAngelGearDocuments(sourceUrl).map(doc => ({
+      ...doc,
+      system: {
+        ...doc.system,
+        slug: normalizeSlug(doc.name),
+        description: this.sanitizeHtml(doc.system.description || doc.system.notes || "")
+      }
+    }));
     const keyFor = document => `${document.type}|${document.name}|${document.system.stance || ""}`.toLowerCase();
     const existing = new Map(actor.items
       .filter(item => String(item.system.racialGearRace || "").toLowerCase() === "magitech angel")
@@ -2766,19 +3470,21 @@ Contractors gain the ability to release the Magitech Angel from its dormant stat
   }
 
   static async createRace(parsed, actor) {
+    const raceSlug = normalizeSlug(parsed.slug || slugFromUrl(parsed.sourceUrl) || parsed.name);
     const raceData = {
       name: parsed.name || "Imported Race",
       type: "race",
       system: {
-        sourceUrl: parsed.sourceUrl,
-        description: parsed.description,
-        languages: parsed.languages,
-        restrictedClasses: parsed.restrictedClasses,
-        lifespan: parsed.lifespan,
-        soulscars: parsed.soulscars,
-        corrections: parsed.corrections,
-        backgrounds: parsed.backgrounds,
-        rawText: parsed.rawText
+        slug: raceSlug,
+        sourceUrl: parsed.sourceUrl || "",
+        description: this.sanitizeHtml(parsed.description || ""),
+        languages: parsed.languages || "",
+        restrictedClasses: parsed.restrictedClasses || "",
+        lifespan: parsed.lifespan || "",
+        soulscars: Number(parsed.soulscars ?? 0),
+        corrections: parsed.corrections || { a: "", b: "", c: "", d: "", e: "", f: "" },
+        backgrounds: parsed.backgrounds || "",
+        rawText: parsed.rawText || ""
       }
     };
 
@@ -2814,17 +3520,21 @@ Contractors gain the ability to release the Magitech Angel from its dormant stat
 
       if (racialAbilities.length) {
         console.info(`Sword World 2.5 | Importing ${racialAbilities.length} racial abilities for ${parsed.name}.`, racialAbilities);
-        await actor.createEmbeddedDocuments("Item", racialAbilities.map(ability => ({
-          name: ability.name,
-          type: "ability",
-          system: {
-            source: "racial",
-            description: ability.description,
-            sourceRace: parsed.name,
-            sourceUrl: parsed.sourceUrl,
-            defenseModifier: defaultFeatureDefenseModifier(ability.name)
-          }
-        })));
+        await actor.createEmbeddedDocuments("Item", racialAbilities.map(ability => {
+          const abilitySlug = normalizeSlug(ability.slug || ability.name);
+          return {
+            name: ability.name,
+            type: "ability",
+            system: {
+              slug: abilitySlug,
+              source: "racial",
+              description: this.sanitizeHtml(ability.description || ""),
+              sourceRace: parsed.name,
+              sourceUrl: parsed.sourceUrl || "",
+              defenseModifier: Number(ability.defenseModifier ?? defaultFeatureDefenseModifier(abilitySlug || ability.name)) || 0
+            }
+          };
+        }));
       } else {
         console.warn(`Sword World 2.5 | No racial abilities were parsed for ${parsed.name}.`, {
           sourceUrl: parsed.sourceUrl,
@@ -2837,7 +3547,7 @@ Contractors gain the ability to release the Magitech Angel from its dormant stat
         await actor.update({ "system.soulscars": Number(parsed.soulscars) });
       }
 
-      await this.syncRacialGear(actor, parsed.name, parsed.sourceUrl);
+      await this.syncRacialGear(actor, parsed.name, parsed.sourceUrl, raceSlug);
 
       actor.sheet?.render(false);
       await this.promptCorrectionRolls(actor, parsed.name, parsed.corrections);

@@ -1,13 +1,12 @@
 import { isGunWeapon, isWarriorClass, weaponDamageParts } from "./weapon-damage.mjs";
+import { isArtificerClass } from "./slugs.mjs";
 import { damageApplicationButton } from "../combat/damage-application.mjs";
 import { criticalFailureHTML, markCriticalFailure } from "./critical-failure.mjs";
 import { format, localize } from "../i18n.mjs";
 
 export function resolveAttackingClass(actor, weapon, requestedClassId = "") {
   if (isGunWeapon(weapon)) {
-    return actor.items.find(item =>
-      item.type === "class" && /^(artificer|マギテック)$/i.test(String(item.name).trim())
-    ) ?? null;
+    return actor.items.find(isArtificerClass) ?? null;
   }
   const selected = actor.items.get(requestedClassId || actor.system.combat?.offenseClassId);
   return isWarriorClass(selected) ? selected : null;
