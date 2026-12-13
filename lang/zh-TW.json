@@ -90,6 +90,36 @@
         "Other": "其他"
       }
     },
+    "Classes": {
+      "Catalog": {
+        "battle-dancer": "戰舞者",
+        "fencer": "輕戰士",
+        "fighter": "戰士",
+        "marksman": "射手",
+        "martial-artist": "拳鬥士",
+        "abyss-gazer": "深淵凝視者",
+        "artificer": "魔動機師",
+        "bibliomancer": "秘奧魔法師",
+        "conjurer": "操靈術師",
+        "daemonologist": "召異術師",
+        "druid": "德魯伊",
+        "fairy-tamer": "妖精使",
+        "priest": "神官",
+        "sorcerer": "魔術師",
+        "alchemist": "鍊金術師",
+        "bard": "吟遊詩人",
+        "dark-hunter": "暗黑獵手",
+        "enhancer": "練體士",
+        "geomancer": "相域師",
+        "heritor": "傳承者",
+        "mystic": "占瞳術師",
+        "ranger": "遊俠",
+        "rider": "騎手",
+        "sage": "賢者",
+        "scout": "斥候",
+        "tactician": "軍師"
+      }
+    },
     "Portrait": {
       "SourceTooltip": "選擇此框編輯角色立繪或原型 Token 圖片",
       "Portrait": "立繪",
@@ -213,7 +243,35 @@
       "Talk": "會話",
       "Read": "讀寫",
       "RemoveTooltip": "移除語言",
-      "Empty": "無語言"
+      "Empty": "無語言",
+      "SpeakOnly": "僅會話",
+      "ReadOnly": "僅讀寫",
+      "Catalog": {
+        "trade-common": "交易共通語",
+        "dwarven": "矮人語",
+        "elvish": "精靈語",
+        "grassrunner": "草原民語",
+        "regional-dialect": "地方語",
+        "magitech": "魔動機語",
+        "dragonic": "龍語",
+        "lykant": "萊坎特語",
+        "sylvan": "妖精語",
+        "ancient-celestial": "神紀文明語",
+        "daemonic": "魔神語",
+        "barbaric": "蠻族共通語",
+        "miakisian": "米亞基斯語",
+        "arcana": "魔法文明語",
+        "shadow": "影人語",
+        "soleilian": "太陽民語",
+        "giantish": "巨人語",
+        "drakish": "德雷克語",
+        "youma": "妖魔語",
+        "centaurian": "半人馬語",
+        "vulcan": "瓦爾坎語",
+        "androscorpion": "安德羅蠍人語",
+        "lycanthrope": "獸化人語",
+        "lizardman": "蜥蜴人語"
+      }
     },
     "Combat": {
       "SpecialModifiers": "特殊戰鬥修正",

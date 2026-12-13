@@ -8,7 +8,7 @@
     {{#if isRace}}
       <label>{{localize "SW25.Common.SourceURL"}} <input type="url" name="system.sourceUrl" value="{{system.sourceUrl}}"></label>
       <label>{{localize "SW25.Biography.Soulscars"}} <input type="number" name="system.soulscars" value="{{system.soulscars}}" min="0"></label>
-      <label class="wide-field">{{localize "SW25.ItemSheet.StartingLanguages"}} <input type="text" name="system.languages" value="{{system.languages}}"></label>
+      <label class="wide-field">{{localize "SW25.ItemSheet.StartingLanguages"}} <input type="text" name="system.languages" value="{{system.languages}}">{{#if localizedLanguagesPreview}}<span class="language-localized-preview">{{localizedLanguagesPreview}}</span>{{/if}}</label>
       <label class="wide-field">{{localize "SW25.ItemSheet.RestrictedClasses"}} <input type="text" name="system.restrictedClasses" value="{{system.restrictedClasses}}"></label>
       <label class="wide-field">{{localize "SW25.ItemSheet.Lifespan"}} <input type="text" name="system.lifespan" value="{{system.lifespan}}"></label>
       <div class="race-corrections wide-field">

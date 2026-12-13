@@ -3,6 +3,7 @@ import { beginMonsterInitiative } from "../combat/side-initiative.mjs";
 import { damageApplicationButton } from "../combat/damage-application.mjs";
 import { staticAccuracy } from "../combat/evasion-challenge.mjs";
 import { criticalFailureHTML, markCriticalFailure } from "../rules/critical-failure.mjs";
+import { localizeLanguageListText } from "../rules/languages.mjs";
 import { format, localize } from "../i18n.mjs";
 
 export class SW25MonsterSheet extends ActorSheet {
@@ -47,6 +48,9 @@ export class SW25MonsterSheet extends ActorSheet {
     context.combatStyles = (Array.isArray(this.actor.system.combatStyles) ? this.actor.system.combatStyles : []).map((entry, index) => ({ ...entry, index }));
     context.uniqueSkills = (Array.isArray(this.actor.system.uniqueSkills) ? this.actor.system.uniqueSkills : []).map((entry, index) => ({ ...entry, index }));
     context.lootTable = (Array.isArray(this.actor.system.lootTable) ? this.actor.system.lootTable : []).map((entry, index) => ({ ...entry, index }));
+    const rawLanguages = String(this.actor.system.languages ?? "").trim();
+    const localizedLanguages = localizeLanguageListText(rawLanguages);
+    context.localizedLanguagesPreview = localizedLanguages && localizedLanguages !== rawLanguages ? localizedLanguages : "";
     return context;
   }
 

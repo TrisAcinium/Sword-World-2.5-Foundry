@@ -2,6 +2,7 @@
  * Language-independent slug, alias, school inference, and deduplication helpers.
  * Pure JS (Node-safe, no Foundry globals required).
  */
+import { localize } from "../i18n.mjs";
 
 export function normalizeSlug(value = "") {
   return String(value ?? "")
@@ -62,6 +63,7 @@ export const OTHER_CLASS_SLUGS = new Set([
   "enhancer",
   "geomancer",
   "heritor",
+  "mystic",
   "ranger",
   "rider",
   "sage",
@@ -69,51 +71,129 @@ export const OTHER_CLASS_SLUGS = new Set([
   "tactician"
 ]);
 
+export const CLASS_CATALOG_SLUGS = [
+  ...WARRIOR_CLASS_SLUGS,
+  ...WIZARD_CLASS_SLUGS,
+  ...OTHER_CLASS_SLUGS
+];
+
+export const CLASS_CANONICAL_NAMES = new Map([
+  ["battle-dancer", "Battle Dancer"],
+  ["fencer", "Fencer"],
+  ["fighter", "Fighter"],
+  ["marksman", "Marksman"],
+  ["martial-artist", "Martial Artist"],
+  ["abyss-gazer", "Abyss Gazer"],
+  ["artificer", "Artificer"],
+  ["bibliomancer", "Bibliomancer"],
+  ["conjurer", "Conjurer"],
+  ["daemonologist", "Daemonologist"],
+  ["druid", "Druid"],
+  ["fairy-tamer", "Fairy Tamer"],
+  ["priest", "Priest"],
+  ["sorcerer", "Sorcerer"],
+  ["alchemist", "Alchemist"],
+  ["bard", "Bard"],
+  ["dark-hunter", "Dark Hunter"],
+  ["enhancer", "Enhancer"],
+  ["geomancer", "Geomancer"],
+  ["heritor", "Heritor"],
+  ["mystic", "Mystic"],
+  ["ranger", "Ranger"],
+  ["rider", "Rider"],
+  ["sage", "Sage"],
+  ["scout", "Scout"],
+  ["tactician", "Tactician"]
+]);
+
 export const CLASS_ALIASES = new Map([
   // Warriors
   ["fighter", "fighter"],
   ["ファイター", "fighter"],
+  ["戰士", "fighter"],
   ["fencer", "fencer"],
   ["フェンサー", "fencer"],
+  ["輕戰士", "fencer"],
   ["martial-artist", "martial-artist"],
   ["martial artist", "martial-artist"],
+  ["martialartist", "martial-artist"],
   ["grappler", "martial-artist"],
   ["グラップラー", "martial-artist"],
+  ["拳鬥士", "martial-artist"],
   ["marksman", "marksman"],
   ["shooter", "marksman"],
   ["シューター", "marksman"],
+  ["射手", "marksman"],
   ["battle-dancer", "battle-dancer"],
   ["battle dancer", "battle-dancer"],
+  ["battledancer", "battle-dancer"],
+  ["戰舞者", "battle-dancer"],
   // Wizards
   ["abyss-gazer", "abyss-gazer"],
   ["abyss gazer", "abyss-gazer"],
+  ["abyssgazer", "abyss-gazer"],
   ["abyss-gaer", "abyss-gazer"],
   ["abyss gaer", "abyss-gazer"],
+  ["深淵凝視者", "abyss-gazer"],
   ["artificer", "artificer"],
+  ["magitech", "artificer"],
   ["マギテック", "artificer"],
+  ["魔動機師", "artificer"],
   ["bibliomancer", "bibliomancer"],
+  ["秘奧魔法師", "bibliomancer"],
   ["conjurer", "conjurer"],
+  ["操靈術師", "conjurer"],
   ["daemonologist", "daemonologist"],
+  ["召異術師", "daemonologist"],
   ["druid", "druid"],
+  ["德魯伊", "druid"],
   ["fairy-tamer", "fairy-tamer"],
   ["fairy tamer", "fairy-tamer"],
+  ["fairytamer", "fairy-tamer"],
+  ["妖精使", "fairy-tamer"],
   ["priest", "priest"],
+  ["神官", "priest"],
   ["sorcerer", "sorcerer"],
+  ["魔術師", "sorcerer"],
   // Others
   ["alchemist", "alchemist"],
+  ["鍊金術師", "alchemist"],
   ["bard", "bard"],
+  ["吟遊詩人", "bard"],
   ["dark-hunter", "dark-hunter"],
   ["dark hunter", "dark-hunter"],
+  ["darkhunter", "dark-hunter"],
+  ["暗黑獵手", "dark-hunter"],
   ["enhancer", "enhancer"],
+  ["練體士", "enhancer"],
   ["geomancer", "geomancer"],
+  ["相域師", "geomancer"],
   ["heritor", "heritor"],
+  ["傳承者", "heritor"],
+  ["mystic", "mystic"],
+  ["ミスティック", "mystic"],
+  ["占瞳術師", "mystic"],
   ["ranger", "ranger"],
+  ["遊俠", "ranger"],
   ["rider", "rider"],
+  ["騎手", "rider"],
   ["sage", "sage"],
+  ["賢者", "sage"],
   ["scout", "scout"],
+  ["斥候", "scout"],
   ["tactician", "tactician"],
-  ["warleader", "tactician"]
+  ["warleader", "tactician"],
+  ["軍師", "tactician"]
 ]);
+
+export function localizeClassName(slugOrName = "", fallback = "") {
+  const slug = canonicalClassSlug(slugOrName);
+  const defaultName = fallback || CLASS_CANONICAL_NAMES.get(slug) || String(slugOrName ?? "").trim();
+  if (!slug) return defaultName;
+  const key = `SW25.Classes.Catalog.${slug}`;
+  const value = localize(key, defaultName);
+  return value && value !== key ? value : defaultName;
+}
 
 export function canonicalClassSlug(value = "") {
   const raw = String(value ?? "").normalize("NFKC").trim().toLowerCase();

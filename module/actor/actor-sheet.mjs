@@ -15,6 +15,13 @@ import {
   normalizeNameForDedup,
   resolveClassSlug
 } from "../rules/slugs.mjs";
+import {
+  LANGUAGE_CATALOG,
+  buildLanguageRecord,
+  localizeLanguageName,
+  parseKnownLanguages,
+  resolveLanguageEntry
+} from "../rules/languages.mjs";
 import { format, localize } from "../i18n.mjs";
 
 export class SW25ActorSheet extends ActorSheet {
@@ -381,23 +388,16 @@ export class SW25ActorSheet extends ActorSheet {
     ];
 
     const savedLanguages = Array.isArray(system.languages) ? system.languages : [];
-    const languageCatalog = ["Trade Common","Dwarven","Elvish","Grassrunner","Regional Dialect","Magitech","Dragonic","Lykant","Sylvan","Ancient Celestial","Daemonic","Barbaric","Miakisian","Arcana","Shadow","Soleilian","Giantish","Drakish","Youma","Centaurian","Vulcan","Androscorpion","Lycanthrope","Lizardman"];
-    context.languageCatalog = languageCatalog;
-    const languageEntry = raw => {
-      const cleaned = String(raw ?? "").replace(/\s*\((?:speak|read) only\)\s*/ig, "").trim();
-      const canonical = languageCatalog.find(name => name.toLowerCase() === cleaned.toLowerCase()) || cleaned;
-      const speakOnly = /speak only/i.test(String(raw)) || ["sylvan","daemonic","youma"].includes(canonical.toLowerCase());
-      const readOnly = /read only/i.test(String(raw)) || canonical.toLowerCase() === "ancient celestial";
-      return { name: canonical, talk: !readOnly, read: !speakOnly };
-    };
-    const importedText = String(context.race?.system.languages ?? "");
-    const importedNames = languageCatalog.filter(name => {
-      const pattern = new RegExp(`(?:^|[^A-Za-z])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^A-Za-z])`, "i");
-      return pattern.test(importedText);
-    });
+    context.languageCatalog = LANGUAGE_CATALOG;
     const languageOverride = Boolean(system.languagesInitialized);
-    context.languages = languageOverride ? savedLanguages : importedNames.map(languageEntry);
-    this._sheetLanguages = foundry.utils.deepClone(context.languages);
+    const baseLanguages = languageOverride
+      ? savedLanguages
+      : parseKnownLanguages(context.race?.system.languages ?? "");
+    this._sheetLanguages = foundry.utils.deepClone(baseLanguages);
+    context.languages = baseLanguages.map(entry => ({
+      ...entry,
+      displayName: localizeLanguageName(entry)
+    }));
     context.consumables = [...context.equipment, ...context.weapons].filter(item => item.system.consumable);
     context.inventoryItems = [
       ...context.equipment,
@@ -809,9 +809,26 @@ export class SW25ActorSheet extends ActorSheet {
     html.find("[data-action='edit-language']").on("change", async event => {
       const index = Number(event.currentTarget.dataset.index);
       const field = event.currentTarget.dataset.field;
-      const list = foundry.utils.deepClone(Array.isArray(this.actor.system.languages) ? this.actor.system.languages : []);
+      const base = this.actor.system.languagesInitialized
+        ? (Array.isArray(this.actor.system.languages) ? this.actor.system.languages : [])
+        : (this._sheetLanguages ?? []);
+      const list = foundry.utils.deepClone(base);
       if (!list[index]) return;
-      list[index][field] = event.currentTarget.type === "checkbox" ? event.currentTarget.checked : String(event.currentTarget.value || "");
+      if (event.currentTarget.type === "checkbox") {
+        list[index][field] = event.currentTarget.checked;
+      } else if (field === "name") {
+        const rawInput = String(event.currentTarget.value || "").trim();
+        const resolved = resolveLanguageEntry(rawInput);
+        if (resolved) {
+          list[index].slug = resolved.slug;
+          list[index].name = resolved.name;
+        } else {
+          delete list[index].slug;
+          list[index].name = rawInput;
+        }
+      } else {
+        list[index][field] = String(event.currentTarget.value || "");
+      }
       await this.actor.update({"system.languages": list, "system.languagesInitialized": true});
     });
 
@@ -836,8 +853,8 @@ export class SW25ActorSheet extends ActorSheet {
     html.find("[data-action='remove-language']").on("click", async event => {
       event.preventDefault();
       const index = Number(event.currentTarget.dataset.index);
-      const stored = Array.isArray(this.actor.system.languages) && this.actor.system.languages.length
-        ? this.actor.system.languages
+      const stored = this.actor.system.languagesInitialized
+        ? (Array.isArray(this.actor.system.languages) ? this.actor.system.languages : [])
         : (this._sheetLanguages ?? []);
       const list = foundry.utils.deepClone(stored);
       if (index < 0 || index >= list.length) return;
@@ -1178,10 +1195,11 @@ export class SW25ActorSheet extends ActorSheet {
   }
 
   async _openAddLanguageDialog() {
-    const languages = ["Trade Common","Dwarven","Elvish","Grassrunner","Regional Dialect","Magitech","Dragonic","Lykant","Sylvan","Ancient Celestial","Daemonic","Barbaric","Miakisian","Arcana","Shadow","Soleilian","Giantish","Drakish","Youma","Centaurian","Vulcan","Androscorpion","Lycanthrope","Lizardman"];
-    const options = languages.map(name => `<option value="${name}">${name}</option>`).join("");
+    const options = LANGUAGE_CATALOG
+      .map(entry => `<option value="${entry.name}">${foundry.utils.escapeHTML(localizeLanguageName(entry))}</option>`)
+      .join("");
     const content=`<form><div class="form-group"><label>${localize("SW25.Dialogs.Language", "Language")}</label><select name="name">${options}</select></div><label><input type="checkbox" name="talk" checked> ${localize("SW25.Languages.Talk", "Talk")}</label><label><input type="checkbox" name="read" checked> ${localize("SW25.Languages.Read", "Read")}</label></form>`;
-    new Dialog({title:localize("SW25.Dialogs.AddLanguage", "Add Language"),content,buttons:{add:{label:localize("SW25.Common.Add", "Add"),callback:async h=>{const list=Array.isArray(this.actor.system.languages)?foundry.utils.deepClone(this.actor.system.languages):[]; const name=String(h.find('[name=name]').val()||'Trade Common'); const speakOnly=["Sylvan","Daemonic","Youma"].includes(name); const readOnly=name==="Ancient Celestial"; list.push({name,talk:readOnly?false:h.find('[name=talk]').is(':checked'),read:speakOnly?false:h.find('[name=read]').is(':checked')}); await this.actor.update({'system.languages':list,'system.languagesInitialized':true});}}}}).render(true);
+    new Dialog({title:localize("SW25.Dialogs.AddLanguage", "Add Language"),content,buttons:{add:{label:localize("SW25.Common.Add", "Add"),callback:async h=>{const base=this.actor.system.languagesInitialized?(Array.isArray(this.actor.system.languages)?this.actor.system.languages:[]):(this._sheetLanguages??[]); const list=foundry.utils.deepClone(base); const selected=String(h.find('[name=name]').val()||'Trade Common'); const meta=resolveLanguageEntry(selected); const talkInput=h.find('[name=talk]').is(':checked'); const readInput=h.find('[name=read]').is(':checked'); list.push(buildLanguageRecord(selected,{talk:meta?.readOnly?false:talkInput,read:meta?.speakOnly?false:readInput})); await this.actor.update({'system.languages':list,'system.languagesInitialized':true});}}}}).render(true);
   }
 
   async _openSimpleItemDialog(type,label,example) {

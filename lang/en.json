@@ -90,6 +90,36 @@
         "Other": "Other"
       }
     },
+    "Classes": {
+      "Catalog": {
+        "battle-dancer": "Battle Dancer",
+        "fencer": "Fencer",
+        "fighter": "Fighter",
+        "marksman": "Marksman",
+        "martial-artist": "Martial Artist",
+        "abyss-gazer": "Abyss Gazer",
+        "artificer": "Artificer",
+        "bibliomancer": "Bibliomancer",
+        "conjurer": "Conjurer",
+        "daemonologist": "Daemonologist",
+        "druid": "Druid",
+        "fairy-tamer": "Fairy Tamer",
+        "priest": "Priest",
+        "sorcerer": "Sorcerer",
+        "alchemist": "Alchemist",
+        "bard": "Bard",
+        "dark-hunter": "Dark Hunter",
+        "enhancer": "Enhancer",
+        "geomancer": "Geomancer",
+        "heritor": "Heritor",
+        "mystic": "Mystic",
+        "ranger": "Ranger",
+        "rider": "Rider",
+        "sage": "Sage",
+        "scout": "Scout",
+        "tactician": "Tactician"
+      }
+    },
     "Portrait": {
       "SourceTooltip": "Choose whether this frame edits the character portrait or prototype token image",
       "Portrait": "Portrait",
@@ -213,7 +243,35 @@
       "Talk": "Talk",
       "Read": "Read",
       "RemoveTooltip": "Remove language",
-      "Empty": "No languages"
+      "Empty": "No languages",
+      "SpeakOnly": "speak only",
+      "ReadOnly": "read only",
+      "Catalog": {
+        "trade-common": "Trade Common",
+        "dwarven": "Dwarven",
+        "elvish": "Elvish",
+        "grassrunner": "Grassrunner",
+        "regional-dialect": "Regional Dialect",
+        "magitech": "Magitech",
+        "dragonic": "Dragonic",
+        "lykant": "Lykant",
+        "sylvan": "Sylvan",
+        "ancient-celestial": "Ancient Celestial",
+        "daemonic": "Daemonic",
+        "barbaric": "Barbaric",
+        "miakisian": "Miakisian",
+        "arcana": "Arcana",
+        "shadow": "Shadow",
+        "soleilian": "Soleilian",
+        "giantish": "Giantish",
+        "drakish": "Drakish",
+        "youma": "Youma",
+        "centaurian": "Centaurian",
+        "vulcan": "Vulcan",
+        "androscorpion": "Androscorpion",
+        "lycanthrope": "Lycanthrope",
+        "lizardman": "Lizardman"
+      }
     },
     "Combat": {
       "SpecialModifiers": "Special Combat Modifiers",

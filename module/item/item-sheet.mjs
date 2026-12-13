@@ -2,6 +2,7 @@ import { abilityBonus } from "../rules/weapon-damage.mjs";
 import { normalizeNameForDedup, resolveClassSlug } from "../rules/slugs.mjs";
 import { isDoubleStomp, isNaturalPower, rollDoubleStompDamage, rollNaturalPower, rollSpecialSpellDamage, specialDamageBands, trackNaturalPowerSpending } from "../rules/spell-damage.mjs";
 import { isExhaustiveSucking, regenerationSpellData, requestRegenerationSpell, resolveExhaustiveSucking } from "../rules/spell-effects.mjs";
+import { localizeLanguageListText } from "../rules/languages.mjs";
 import { format, localize } from "../i18n.mjs";
 
 export class SW25ItemSheet extends ItemSheet {
@@ -32,6 +33,11 @@ export class SW25ItemSheet extends ItemSheet {
     context.isSkill = this.item.type === "skill";
     context.isSpell = this.item.type === "spell";
     context.isEquipment = this.item.type === "equipment";
+    if (context.isRace) {
+      const rawLanguages = String(this.item.system.languages ?? "").trim();
+      const localizedLanguages = localizeLanguageListText(rawLanguages);
+      context.localizedLanguagesPreview = localizedLanguages && localizedLanguages !== rawLanguages ? localizedLanguages : "";
+    }
     return context;
   }
 

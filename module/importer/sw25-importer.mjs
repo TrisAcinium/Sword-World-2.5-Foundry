@@ -13,12 +13,15 @@ import {
   canonicalClassSlug,
   classTypeForSlug,
   inferMagicSchool,
+  localizeClassName,
   matchesExistingItem,
   normalizeNameForDedup,
   normalizeSlug,
   normalizeUrlForDedup,
+  resolveClassSlug,
   slugFromUrl
 } from "../rules/slugs.mjs";
+import { extractKnownLanguagesText, parseKnownLanguages } from "../rules/languages.mjs";
 import { format, localize } from "../i18n.mjs";
 
 export class SW25Importer {
@@ -1926,8 +1929,10 @@ export class SW25Importer {
     }
 
     const existing = actor.items.find(item =>
-      item.type === "class" &&
-      matchesExistingItem(item, { name: importedName, slug, sourceUrl: parsed.sourceUrl })
+      item.type === "class" && (
+        matchesExistingItem(item, { name: importedName, slug, sourceUrl: parsed.sourceUrl }) ||
+        (slug && resolveClassSlug(item) === slug)
+      )
     );
     let item;
     if (existing) {
@@ -2781,17 +2786,7 @@ export class SW25Importer {
 
 
   static extractKnownLanguages(text = "") {
-    const catalog = ["Trade Common","Dwarven","Elvish","Grassrunner","Regional Dialect","Magitech","Dragonic","Lykant","Sylvan","Ancient Celestial","Daemonic","Barbaric","Miakisian","Arcana","Shadow","Soleilian","Giantish","Drakish","Youma","Centaurian","Vulcan","Androscorpion","Lycanthrope","Lizardman"];
-    const source = String(text ?? "");
-    const found = catalog.filter(name => {
-      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`(?:^|[^A-Za-z])${escaped}(?:$|[^A-Za-z])`, "i").test(source);
-    });
-    return found.map(name => {
-      if (["Sylvan", "Daemonic", "Youma"].includes(name)) return `${name} (speak only)`;
-      if (name === "Ancient Celestial") return `${name} (read only)`;
-      return name;
-    }).join(", ");
+    return extractKnownLanguagesText(text);
   }
 
   static parseRaceHtml(html, url) {
@@ -2937,11 +2932,42 @@ export class SW25Importer {
 
   static classCategory(name = "") {
     const minor = new Set([
-      "fencer", "shooter", "scout", "ranger", "sage", "enhancer", "bard",
-      "rider", "alchemist", "geomancer", "warleader"
+      "fencer", "marksman", "scout", "ranger", "sage", "enhancer", "bard",
+      "rider", "alchemist", "geomancer", "tactician", "dark-hunter", "heritor", "mystic"
     ]);
+    const slug = canonicalClassSlug(name);
+    if (slug && minor.has(slug)) return "B";
     const key = this.clean(name).toLowerCase();
-    return minor.has(key) ? "B" : "A";
+    return minor.has(key) || key === "shooter" || key === "warleader" ? "B" : "A";
+  }
+
+  static formatStartingClassesDisplay(entry = {}) {
+    const rawText = String(entry.startingClassesText || "").trim();
+    if (/[\u4e00-\u9fff]/.test(rawText)) return rawText;
+    const classes = Array.isArray(entry.startingClasses) ? entry.startingClasses : [];
+    if (rawText) {
+      let localized = rawText;
+      const replacements = new Map();
+      for (const name of classes) {
+        const slug = canonicalClassSlug(name);
+        if (!slug) continue;
+        const localizedName = localizeClassName(slug, name);
+        replacements.set(name, localizedName);
+        if (slug === "martial-artist") replacements.set("Grappler", localizedName);
+        if (slug === "marksman") replacements.set("Shooter", localizedName);
+        if (slug === "tactician") replacements.set("Warleader", localizedName);
+      }
+      const keys = [...replacements.keys()].sort((a, b) => b.length - a.length);
+      for (const key of keys) {
+        const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        localized = localized.replace(new RegExp(`\\b${escaped}\\b`, "ig"), replacements.get(key));
+      }
+      return localized;
+    }
+    if (classes.length) {
+      return classes.map(name => localizeClassName(name)).join(", ");
+    }
+    return "";
   }
 
   static backgroundRowFromCells(cells) {
@@ -3207,7 +3233,7 @@ export class SW25Importer {
           <input type="radio" name="background-entry" value="${index}" ${fixed && index === 0 ? "checked" : ""}>
           <span>${foundry.utils.escapeHTML(entry.roll?.label || localize("SW25.Dialogs.ChoiceLabel", "Choice"))}</span>
           <strong>${foundry.utils.escapeHTML(entry.name)}</strong>
-          <span>${foundry.utils.escapeHTML(entry.startingClassesText || "—")}</span>
+          <span>${foundry.utils.escapeHTML(this.formatStartingClassesDisplay(entry) || "—")}</span>
           <span>${entry.skill}/${entry.body}/${entry.mind}</span>
           <span>${format("SW25.Dialogs.XPAmount", { value: entry.experience.toLocaleString() }, `${entry.experience.toLocaleString()} XP`)}</span>
         </label>`).join("");
@@ -3263,22 +3289,44 @@ export class SW25Importer {
     const oldClasses = actor.items.filter(item => item.type === "class" && item.system.backgroundImported);
     if (oldClasses.length) await actor.deleteEmbeddedDocuments("Item", oldClasses.map(item => item.id));
 
-    const classData = entry.startingClasses.map(name => {
-      const classSlug = canonicalClassSlug(name);
-      return {
-        name,
+    const remainingClasses = actor.items.filter(item => item.type === "class" && !item.system.backgroundImported);
+    const startingClasses = Array.isArray(entry?.startingClasses) ? entry.startingClasses : [];
+    const seenSlugs = new Set();
+    const classData = [];
+
+    for (const rawName of startingClasses) {
+      const preferred = this.preferredClassName(rawName);
+      const classSlug = canonicalClassSlug(preferred);
+      const dedupKey = classSlug || preferred.toLowerCase();
+      if (!dedupKey || seenSlugs.has(dedupKey)) continue;
+      seenSlugs.add(dedupKey);
+
+      const existing = remainingClasses.find(item =>
+        matchesExistingItem(item, { name: preferred, slug: classSlug }) ||
+        (classSlug && resolveClassSlug(item) === classSlug)
+      );
+      if (existing) {
+        if (classSlug && !existing.system?.slug && typeof existing.update === "function") {
+          await existing.update({ "system.slug": classSlug });
+        }
+        continue;
+      }
+
+      const localizedName = localizeClassName(classSlug || preferred, preferred);
+      classData.push({
+        name: localizedName,
         type: "class",
         system: {
           slug: classSlug,
           level: 1,
-          category: this.classCategory(name),
-          classType: classTypeForSlug(classSlug) || this.classType(name),
+          category: this.classCategory(classSlug || preferred),
+          classType: classTypeForSlug(classSlug) || this.classType(preferred),
           backgroundImported: true,
           sourceBackground: entry.name,
           sourceRace: raceName
         }
-      };
-    });
+      });
+    }
     if (classData.length) await actor.createEmbeddedDocuments("Item", classData);
 
     await actor.update({
@@ -3294,10 +3342,12 @@ export class SW25Importer {
       "system.xp.total": 3000
     });
 
-    await ChatMessage.create({
-      speaker: ChatMessage.getSpeaker({ actor }),
-      content: `<div class="sw25-chat-card"><h3>${foundry.utils.escapeHTML(entry.name)}</h3><p><strong>${localize("SW25.Biography.Race", "Race")}:</strong> ${foundry.utils.escapeHTML(raceName)}</p><p><strong>${localize("SW25.Dialogs.StartingClasses", "Starting Classes")}:</strong> ${foundry.utils.escapeHTML(entry.startingClassesText || localize("SW25.Common.None", "None"))}</p><p><strong>${localize("SW25.Dialogs.SkillBodyMind", "Skill/Body/Mind")}:</strong> ${entry.skill}/${entry.body}/${entry.mind}</p><p><strong>${localize("SW25.Dialogs.Experience", "Experience")}:</strong> ${format("SW25.Dialogs.XPAmount", { value: entry.experience.toLocaleString() }, `${entry.experience.toLocaleString()} XP`)}</p></div>`
-    });
+    if (globalThis.ChatMessage?.create) {
+      await ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        content: `<div class="sw25-chat-card"><h3>${foundry.utils.escapeHTML(entry.name)}</h3><p><strong>${localize("SW25.Biography.Race", "Race")}:</strong> ${foundry.utils.escapeHTML(raceName)}</p><p><strong>${localize("SW25.Dialogs.StartingClasses", "Starting Classes")}:</strong> ${foundry.utils.escapeHTML(this.formatStartingClassesDisplay(entry) || localize("SW25.Common.None", "None"))}</p><p><strong>${localize("SW25.Dialogs.SkillBodyMind", "Skill/Body/Mind")}:</strong> ${entry.skill}/${entry.body}/${entry.mind}</p><p><strong>${localize("SW25.Dialogs.Experience", "Experience")}:</strong> ${format("SW25.Dialogs.XPAmount", { value: entry.experience.toLocaleString() }, `${entry.experience.toLocaleString()} XP`)}</p></div>`
+      });
+    }
   }
 
   static matchLine(text, regex) {
@@ -3502,16 +3552,7 @@ Contractors gain the ability to release the Magitech Angel from its dormant stat
 
       [race] = await actor.createEmbeddedDocuments("Item", [raceData]);
 
-      const importedLanguages = this.extractKnownLanguages(parsed.languages)
-        .split(/[,;\n]+/)
-        .map(value => value.trim())
-        .filter(Boolean)
-        .map(raw => {
-          const name = raw.replace(/\s*\((?:speak|read) only\)\s*/ig, "").trim();
-          const speakOnly = /speak only/i.test(raw) || ["Sylvan", "Daemonic", "Youma"].includes(name);
-          const readOnly = /read only/i.test(raw) || name === "Ancient Celestial";
-          return { name, talk: !readOnly, read: !speakOnly };
-        });
+      const importedLanguages = parseKnownLanguages(parsed.languages);
       await actor.update({ "system.languages": importedLanguages, "system.languagesInitialized": true });
 
       const racialAbilities = parsed.abilities?.length
