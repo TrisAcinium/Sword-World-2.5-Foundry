@@ -1,3 +1,5 @@
+import { localize } from "../i18n.mjs";
+
 export function rollDiceResults(roll) {
   return (roll?.dice || []).flatMap(die =>
     (die.results || []).filter(result => result.active !== false).map(result => Number(result.result))
@@ -9,7 +11,7 @@ export function isCriticalFailure(roll) {
   return results.length === 2 && results.every(result => result === 1);
 }
 
-export const criticalFailureHTML = () => '<p class="sw25-critical-failure"><strong>CRITICAL FAILURE</strong></p>';
+export const criticalFailureHTML = () => `<p class="sw25-critical-failure"><strong>${localize("SW25.CombatCard.CriticalFailure", "CRITICAL FAILURE")}</strong></p>`;
 
 export function nextAutomaticFailureCount(system = {}) {
   const legacyList = Array.isArray(system.automaticFailures) ? system.automaticFailures : [];

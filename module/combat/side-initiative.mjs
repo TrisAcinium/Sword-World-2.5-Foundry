@@ -1,5 +1,6 @@
 import { expireNaturalPower, naturalPowerRemainder } from "../rules/spell-damage.mjs";
 import { processRegenerationTurn } from "../rules/spell-effects.mjs";
+import { format, localize } from "../i18n.mjs";
 
 const FLAG_SCOPE = "sword-world-25";
 const FLAG_KEY = "sideInitiative";
@@ -69,6 +70,10 @@ class SW25SideTurnWindow extends SideTurnApplication {
   constructor(combatId, options = {}) {
     super(options);
     this.combatId = combatId;
+  }
+
+  get title() {
+    return localize("SW25.SideTurn.WindowTitle", "Sword World Side Turns");
   }
 
   static get defaultOptions() {
@@ -142,26 +147,26 @@ class SW25SideTurnWindow extends SideTurnApplication {
 }
 
 function openSideTurnWindow(combat = activeCombat()) {
-  if (!combat || !stateFor(combat)?.active) return ui.notifications.warn("Side initiative has not started for this encounter.");
+  if (!combat || !stateFor(combat)?.active) return ui.notifications.warn(localize("SW25.Notifications.SideInitNotStarted", "Side initiative has not started for this encounter."));
   if (sideTurnWindow && sideTurnWindow.combatId !== combat.id) sideTurnWindow.close();
   sideTurnWindow ??= new SW25SideTurnWindow(combat.id);
   sideTurnWindow.render(true);
 }
 
 async function activateSideTurnsFromTracker(combat = activeCombat()) {
-  if (!combat) return ui.notifications.warn("There is no active combat encounter.");
-  if (!game.user.isGM) return ui.notifications.warn("Only the GM can activate side turns.");
+  if (!combat) return ui.notifications.warn(localize("SW25.Notifications.NoActiveCombat", "There is no active combat encounter."));
+  if (!game.user.isGM) return ui.notifications.warn(localize("SW25.Notifications.OnlyGMActivateSideTurns", "Only the GM can activate side turns."));
   if (stateFor(combat)?.active) return openSideTurnWindow(combat);
 
   const players = characterCombatants(combat);
   const monsters = monsterCombatants(combat);
-  if (!players.length || !monsters.length) return ui.notifications.warn("Side turns require at least one player and one monster.");
+  if (!players.length || !monsters.length) return ui.notifications.warn(localize("SW25.Notifications.SideTurnsNeedBothSides", "Side turns require at least one player and one monster."));
   const hasInitiative = combatant => combatant.initiative !== null && combatant.initiative !== undefined && Number.isFinite(Number(combatant.initiative));
   const missingPlayers = players.filter(combatant => !hasInitiative(combatant));
   const missingMonsters = monsters.filter(combatant => !hasInitiative(combatant));
   if (missingPlayers.length || missingMonsters.length) {
     const missing = [...missingPlayers, ...missingMonsters].map(combatant => combatant.name).join(", ");
-    return ui.notifications.warn(`Roll or enter initiative for: ${missing}.`);
+    return ui.notifications.warn(format("SW25.Notifications.EnterInitiativeFor", { names: missing }, `Roll or enter initiative for: ${missing}.`));
   }
 
   const playerInitiatives = Object.fromEntries(players.map(combatant => [combatant.id, Number(combatant.initiative)]));
@@ -179,31 +184,31 @@ async function activateSideTurnsFromTracker(combat = activeCombat()) {
   await saveState(combat, state);
   if (!combat.started) await combat.startCombat();
   if (combat.turn !== null) await combat.update({ turn:null });
-  await announce(`<h3>Side Initiative</h3><p><strong>Players:</strong> ${Math.max(...Object.values(playerInitiatives))} &nbsp; <strong>Monsters:</strong> ${monsterInitiative}</p><p><strong>${startingSide === "players" ? "Players" : "Monsters"} act first.</strong></p>`);
+  await announce(`<h3>${localize("SW25.SideTurn.SideInitiativeHeading", "Side Initiative")}</h3><p><strong>${localize("SW25.SideTurn.PlayersLabel", "Players")}:</strong> ${Math.max(...Object.values(playerInitiatives))} &nbsp; <strong>${localize("SW25.SideTurn.MonstersLabel", "Monsters")}:</strong> ${monsterInitiative}</p><p><strong>${startingSide === "players" ? localize("SW25.SideTurn.PlayersActFirst", "Players act first.") : localize("SW25.SideTurn.MonstersActFirst", "Monsters act first.")}</strong></p>`);
   openSideTurnWindow(combat);
 }
 
 export async function recordPlayerInitiative(actor, total) {
   const combat = activeCombat();
-  if (!combat) return ui.notifications.warn("There is no active combat encounter.");
+  if (!combat) return ui.notifications.warn(localize("SW25.Notifications.NoActiveCombat", "There is no active combat encounter."));
   const matches = characterCombatants(combat).filter(combatant => combatant.actor?.id === actor.id);
-  if (!matches.length) return ui.notifications.warn(`${actor.name} is not in the active combat encounter.`);
+  if (!matches.length) return ui.notifications.warn(format("SW25.Notifications.PlayerNotInCombat", { name: actor.name }, `${actor.name} is not in the active combat encounter.`));
   for (const combatant of matches) await combat.setInitiative(combatant.id, Number(total));
-  ui.notifications.info(`${actor.name}'s side initiative is ${total}.`);
+  ui.notifications.info(format("SW25.Notifications.PlayerSideInitiativeSet", { name: actor.name, total }, `${actor.name}'s side initiative is ${total}.`));
 }
 
 export async function beginMonsterInitiative(actor, total) {
   const combat = activeCombat();
-  if (!combat) return ui.notifications.warn("There is no active combat encounter.");
-  if (!game.user.isGM) return ui.notifications.warn("Only the GM can roll the monster side initiative.");
+  if (!combat) return ui.notifications.warn(localize("SW25.Notifications.NoActiveCombat", "There is no active combat encounter."));
+  if (!game.user.isGM) return ui.notifications.warn(localize("SW25.Notifications.OnlyGMMonsterInitiative", "Only the GM can roll the monster side initiative."));
   const monsters = monsterCombatants(combat);
   const matching = monsters.filter(combatant => combatant.actor?.id === actor.id);
-  if (!matching.length) return ui.notifications.warn(`${actor.name} is not in the active combat encounter.`);
+  if (!matching.length) return ui.notifications.warn(format("SW25.Notifications.PlayerNotInCombat", { name: actor.name }, `${actor.name} is not in the active combat encounter.`));
   for (const combatant of matching) await combat.setInitiative(combatant.id, Number(total));
 
   const players = characterCombatants(combat);
   const missing = players.filter(combatant => combatant.initiative === null || combatant.initiative === undefined || !Number.isFinite(Number(combatant.initiative)));
-  if (missing.length) return ui.notifications.warn(`Waiting for initiative: ${missing.map(combatant => combatant.name).join(", ")}.`);
+  if (missing.length) return ui.notifications.warn(format("SW25.Notifications.WaitingForInitiative", { names: missing.map(combatant => combatant.name).join(", ") }, `Waiting for initiative: ${missing.map(combatant => combatant.name).join(", ")}.`));
 
   const playerInitiatives = Object.fromEntries(players.map(combatant => [combatant.id, Number(combatant.initiative)]));
   const startingSide = firstSide(Object.values(playerInitiatives), total);
@@ -222,7 +227,7 @@ export async function beginMonsterInitiative(actor, total) {
   if (!combat.started) await combat.startCombat();
   if (combat.turn !== null) await combat.update({ turn:null });
   queueSideControls(combat);
-  await announce(`<h3>Side Initiative</h3><p><strong>Players:</strong> ${Math.max(...Object.values(playerInitiatives))} &nbsp; <strong>Monsters:</strong> ${total}</p><p><strong>${startingSide === "players" ? "Players" : "Monsters"} act first.</strong></p>`);
+  await announce(`<h3>${localize("SW25.SideTurn.SideInitiativeHeading", "Side Initiative")}</h3><p><strong>${localize("SW25.SideTurn.PlayersLabel", "Players")}:</strong> ${Math.max(...Object.values(playerInitiatives))} &nbsp; <strong>${localize("SW25.SideTurn.MonstersLabel", "Monsters")}:</strong> ${total}</p><p><strong>${startingSide === "players" ? localize("SW25.SideTurn.PlayersActFirst", "Players act first.") : localize("SW25.SideTurn.MonstersActFirst", "Monsters act first.")}</strong></p>`);
 }
 
 async function handleAction(payload, userId) {
@@ -259,12 +264,12 @@ async function handleAction(payload, userId) {
     if (!complete) await saveState(combat, { ...state, playersDone, phase:"players" });
     else if (state.firstPhase === "players") {
       await saveState(combat, { ...state, playersDone, phase:"monsters" });
-      await announce("<h3>Monster Turn</h3><p>All players have ended their turns.</p>");
+      await announce(`<h3>${localize("SW25.SideTurn.MonsterTurn", "Monster Turn")}</h3><p>${localize("SW25.SideTurn.AllPlayersEnded", "All players have ended their turns.")}</p>`);
     } else {
       const nextRound = Math.max(1, Number(combat.round || state.round || 1) + 1);
       await combat.update({ round:nextRound, turn:null });
       await saveState(combat, { ...state, playersDone:[], phase:"monsters", round:nextRound });
-      await announce(`<h3>Round ${nextRound}</h3><p><strong>Monsters act first.</strong></p>`);
+      await announce(`<h3>${format("SW25.SideTurn.RoundValue", { round: nextRound }, `Round ${nextRound}`)}</h3><p><strong>${localize("SW25.SideTurn.MonstersActFirst", "Monsters act first.")}</strong></p>`);
     }
   }
 }
@@ -274,18 +279,18 @@ async function requestPlayerEnd(combat) {
   if (state?.phase !== "players") return;
   const done = new Set(state.playersDone || []);
   const ids = characterCombatants(combat).filter(combatant => !done.has(combatant.id) && combatant.actor?.isOwner).map(combatant => combatant.id);
-  if (!ids.length) return ui.notifications.warn("You have no unfinished player combatants in this encounter.");
+  if (!ids.length) return ui.notifications.warn(localize("SW25.Notifications.NoUnfinishedOwnedCombatants", "You have no unfinished player combatants in this encounter."));
   const activeGM = game.users.activeGM;
-  if (!activeGM) return ui.notifications.error("An active GM is required to advance side initiative.");
+  if (!activeGM) return ui.notifications.error(localize("SW25.Notifications.ActiveGMRequiredSideInit", "An active GM is required to advance side initiative."));
   if (game.user.isGM) await handleAction({ action:"end-player", combatId:combat.id, combatantIds:ids }, game.user.id);
   else {
     const gmIds = ChatMessage.getWhisperRecipients("GM").map(user => user.id);
     await ChatMessage.create({
       whisper:gmIds,
-      content:`<div class="sw25-chat-card"><h3>End Turn</h3><p><strong>${foundry.utils.escapeHTML(game.user.name)}</strong> ended their player turn.</p></div>`,
+      content:`<div class="sw25-chat-card"><h3>${localize("SW25.SideTurn.EndTurnHeading", "End Turn")}</h3><p>${format("SW25.SideTurn.UserEndedTurn", { name: `<strong>${foundry.utils.escapeHTML(game.user.name)}</strong>` }, `<strong>${foundry.utils.escapeHTML(game.user.name)}</strong> ended their player turn.`)}</p></div>`,
       flags:{ [FLAG_SCOPE]:{ sideTurnRequest:{ action:"end-player", combatId:combat.id, combatantIds:ids, userId:game.user.id } } }
     });
-    ui.notifications.info("End Turn sent to the GM.");
+    ui.notifications.info(localize("SW25.Notifications.EndTurnSentToGM", "End Turn sent to the GM."));
   }
 }
 
@@ -296,7 +301,7 @@ async function requestGMPlayerEnd(combat, combatantIds = null) {
   const done = new Set(state.playersDone || []);
   const remaining = characterCombatants(combat).filter(combatant => !done.has(combatant.id));
   const ids = combatantIds?.filter(Boolean) || remaining.map(combatant => combatant.id);
-  if (!ids.length) return ui.notifications.warn("There are no unfinished player turns.");
+  if (!ids.length) return ui.notifications.warn(localize("SW25.Notifications.NoUnfinishedPlayerTurns", "There are no unfinished player turns."));
   await handleAction({ action:"end-player", combatId:combat.id, combatantIds:ids, gmOverride:true }, game.user.id);
 }
 
@@ -306,12 +311,12 @@ async function endMonsterPhase(combat) {
   if (state?.phase !== "monsters") return;
   if (state.firstPhase === "monsters") {
     await saveState(combat, { ...state, phase:"players", playersDone:[] });
-    await announce("<h3>Player Turn</h3><p>The monsters have ended their turn.</p>");
+    await announce(`<h3>${localize("SW25.SideTurn.PlayerTurn", "Player Turn")}</h3><p>${localize("SW25.SideTurn.MonstersEnded", "The monsters have ended their turn.")}</p>`);
   } else {
     const nextRound = Math.max(1, Number(combat.round || state.round || 1) + 1);
     await combat.update({ round:nextRound, turn:null });
     await saveState(combat, { ...state, phase:"players", playersDone:[], round:nextRound });
-    await announce(`<h3>Round ${nextRound}</h3><p><strong>Players act first.</strong></p>`);
+    await announce(`<h3>${format("SW25.SideTurn.RoundValue", { round: nextRound }, `Round ${nextRound}`)}</h3><p><strong>${localize("SW25.SideTurn.PlayersActFirst", "Players act first.")}</strong></p>`);
   }
 }
 
@@ -328,9 +333,9 @@ function renderSideControls(app, html) {
   panel.className = "sw25-side-initiative sw25-side-launcher";
   if (!state?.active) {
     if (game.user.isGM) {
-      panel.innerHTML = `<button type="button" data-sw25-side-action="activate"><i class="fas fa-people-arrows"></i> Activate Side Turns</button>`;
+      panel.innerHTML = `<button type="button" data-sw25-side-action="activate"><i class="fas fa-people-arrows"></i> ${localize("SW25.SideTurn.ActivateSideTurns", "Activate Side Turns")}</button>`;
     } else {
-      panel.innerHTML = `<button type="button" data-sw25-side-action="open-window"><i class="fas fa-user-clock"></i> Open Player Turns</button>`;
+      panel.innerHTML = `<button type="button" data-sw25-side-action="open-window"><i class="fas fa-user-clock"></i> ${localize("SW25.SideTurn.OpenPlayerTurns", "Open Player Turns")}</button>`;
     }
     (root.querySelector(".combat-tracker") || root).append(panel);
     panel.querySelector("[data-sw25-side-action='activate']")?.addEventListener("click", () => activateSideTurnsFromTracker(combat));
@@ -342,7 +347,7 @@ function renderSideControls(app, html) {
   clearTrackerHighlights(root);
   clearIndividualTurnMarkers();
   const done = new Set(state.playersDone || []);
-  panel.innerHTML = `<button type="button" data-sw25-side-action="open-window"><i class="fas ${game.user.isGM ? "fa-people-arrows" : "fa-user-clock"}"></i> ${game.user.isGM ? "Open Side Turns" : "Open Player Turns"}</button>`;
+  panel.innerHTML = `<button type="button" data-sw25-side-action="open-window"><i class="fas ${game.user.isGM ? "fa-people-arrows" : "fa-user-clock"}"></i> ${game.user.isGM ? localize("SW25.SideTurn.OpenSideTurns", "Open Side Turns") : localize("SW25.SideTurn.OpenPlayerTurns", "Open Player Turns")}</button>`;
   (root.querySelector(".combat-tracker") || root).append(panel);
   panel.querySelector("[data-sw25-side-action='open-window']")?.addEventListener("click", () => openSideTurnWindow(combat));
 }

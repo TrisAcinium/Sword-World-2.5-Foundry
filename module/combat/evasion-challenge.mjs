@@ -1,5 +1,6 @@
 import { abilityBonus } from "../rules/weapon-damage.mjs";
 import { criticalFailureHTML, markCriticalFailure } from "../rules/critical-failure.mjs";
+import { format, localize } from "../i18n.mjs";
 
 const FLAG_SCOPE = "sword-world-25";
 const FLAG_KEY = "evasionChallenge";
@@ -27,13 +28,13 @@ function challengeActor() {
     .map(token => token.actor)
     .filter(actor => actor?.type === "character" && actor.isOwner);
   if (controlled.length > 1) {
-    ui.notifications.warn("Control exactly one character token before rolling Evasion.");
+    ui.notifications.warn(localize("SW25.Notifications.ControlOneTokenEvasion", "Control exactly one character token before rolling Evasion."));
     return null;
   }
   if (controlled.length === 1) return controlled[0];
   const assigned = game.user.character;
   if (assigned?.type === "character" && assigned.isOwner) return assigned;
-  ui.notifications.warn("Control one owned character token, or assign a character to your user, before rolling Evasion.");
+  ui.notifications.warn(localize("SW25.Notifications.ControlOrAssignEvasion", "Control one owned character token, or assign a character to your user, before rolling Evasion."));
   return null;
 }
 
@@ -51,7 +52,7 @@ export function initializeEvasionChallenges() {
       const success = !criticalFailure && evasionSucceeded(roll.total, challenge.target);
       await roll.toMessage({
         speaker:ChatMessage.getSpeaker({ actor }),
-        flavor:`<div class="sw25-chat-card sw25-evasion-result"><h3>${foundry.utils.escapeHTML(actor.name)} — Evasion Check</h3><p><strong>Evasion total:</strong> ${Number(roll.total)}</p>${criticalFailure ? criticalFailureHTML() : ""}<p class="${success ? "sw25-evasion-success" : "sw25-evasion-failure"}"><strong>${success ? "EVADED" : "HIT"}</strong></p></div>`
+        flavor:`<div class="sw25-chat-card sw25-evasion-result"><h3>${format("SW25.CombatCard.EvasionCheckTitle", { name: foundry.utils.escapeHTML(actor.name) }, `${foundry.utils.escapeHTML(actor.name)} — Evasion Check`)}</h3><p><strong>${localize("SW25.CombatCard.EvasionTotal", "Evasion total")}:</strong> ${Number(roll.total)}</p>${criticalFailure ? criticalFailureHTML() : ""}<p class="${success ? "sw25-evasion-success" : "sw25-evasion-failure"}"><strong>${success ? localize("SW25.CombatCard.Evaded", "EVADED") : localize("SW25.CombatCard.Hit", "HIT")}</strong></p></div>`
       });
     });
   });

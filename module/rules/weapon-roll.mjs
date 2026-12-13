@@ -1,6 +1,7 @@
 import { isGunWeapon, isWarriorClass, weaponDamageParts } from "./weapon-damage.mjs";
 import { damageApplicationButton } from "../combat/damage-application.mjs";
 import { criticalFailureHTML, markCriticalFailure } from "./critical-failure.mjs";
+import { format, localize } from "../i18n.mjs";
 
 export function resolveAttackingClass(actor, weapon, requestedClassId = "") {
   if (isGunWeapon(weapon)) {
@@ -19,7 +20,7 @@ export async function rollWeaponDamage({ actor, weapon, attackingClass, accumula
   if (criticalFailure) {
     await roll.toMessage({
       speaker:ChatMessage.getSpeaker({ actor }),
-      flavor:`<div class="sw25-weapon-roll"><h3>${foundry.utils.escapeHTML(weapon.name)}</h3>${criticalFailureHTML()}<p>No damage is dealt.</p></div>`
+      flavor:`<div class="sw25-weapon-roll"><h3>${foundry.utils.escapeHTML(weapon.name)}</h3>${criticalFailureHTML()}<p>${localize("SW25.CombatCard.NoDamageDealt", "No damage is dealt.")}</p></div>`
     });
     return { criticalFailure:true, total:0 };
   }
@@ -36,14 +37,14 @@ export async function rollWeaponDamage({ actor, weapon, attackingClass, accumula
   const critical = criticalValue <= 12 && diceTotal >= criticalValue;
   const criticalControl = critical ? `
     <div class="sw25-critical-prompt">
-      <strong>CRITICAL</strong>
+      <strong>${localize("SW25.CombatCard.Critical", "CRITICAL")}</strong>
       <button type="button"
         data-sw25-chat-action="roll-critical-damage"
         data-actor-id="${actor.id}"
         data-item-id="${weapon.id}"
         data-class-id="${attackingClass?.id ?? ""}"
         data-accumulated-power="${powerTotal}">
-        <i class="fas fa-dice-d6"></i> Roll Damage Again
+        <i class="fas fa-dice-d6"></i> ${localize("SW25.CombatCard.RollDamageAgain", "Roll Damage Again")}
       </button>
     </div>` : "";
 
@@ -52,13 +53,13 @@ export async function rollWeaponDamage({ actor, weapon, attackingClass, accumula
     flavor: `
       <div class="sw25-weapon-roll">
         <h3>${foundry.utils.escapeHTML(weapon.name)}</h3>
-        <p><strong>Power-table roll:</strong> ${diceTotal} → ${damage.tableValue}</p>
-        ${accumulatedPower ? `<p><strong>Accumulated power-table damage:</strong> ${powerTotal}</p>` : ""}
-        <p><strong>${foundry.utils.escapeHTML(attackingClass.name)} level:</strong> ${damage.classLevel}</p>
-        <p><strong>${damage.gun ? "Intelligence" : "Strength"} bonus:</strong> ${damage.bonus >= 0 ? "+" : ""}${damage.bonus}</p>
-        <p><strong>Weapon additional damage:</strong> ${damage.additionalDamage >= 0 ? "+" : ""}${damage.additionalDamage}</p>
-        <p><strong>Additional damage:</strong> ${situationalDamage >= 0 ? "+" : ""}${situationalDamage}</p>
-        <p class="sw25-weapon-total"><strong>Total damage: ${total}</strong></p>
+        <p><strong>${localize("SW25.CombatCard.PowerTableRoll", "Power-table roll")}:</strong> ${diceTotal} → ${damage.tableValue}</p>
+        ${accumulatedPower ? `<p><strong>${localize("SW25.CombatCard.AccumulatedPowerDamage", "Accumulated power-table damage")}:</strong> ${powerTotal}</p>` : ""}
+        <p><strong>${format("SW25.CombatCard.ClassLevelLabel", { name: foundry.utils.escapeHTML(attackingClass.name) }, `${foundry.utils.escapeHTML(attackingClass.name)} level`)}:</strong> ${damage.classLevel}</p>
+        <p><strong>${damage.gun ? localize("SW25.CombatCard.IntelligenceBonus", "Intelligence bonus") : localize("SW25.CombatCard.StrengthBonus", "Strength bonus")}:</strong> ${damage.bonus >= 0 ? "+" : ""}${damage.bonus}</p>
+        <p><strong>${localize("SW25.CombatCard.WeaponAdditionalDamage", "Weapon additional damage")}:</strong> ${damage.additionalDamage >= 0 ? "+" : ""}${damage.additionalDamage}</p>
+        <p><strong>${localize("SW25.CombatCard.AdditionalDamage", "Additional damage")}:</strong> ${situationalDamage >= 0 ? "+" : ""}${situationalDamage}</p>
+        <p class="sw25-weapon-total"><strong>${format("SW25.CombatCard.TotalDamage", { total }, `Total damage: ${total}`)}</strong></p>
         ${damageApplicationButton(total, "physical")}
         ${criticalControl}
       </div>`

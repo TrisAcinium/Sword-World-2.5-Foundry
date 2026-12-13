@@ -1,41 +1,42 @@
 import { parseMonsterPage } from "./monster-parser.mjs";
 import { parseClassSpecificItems, parseEquipmentTables } from "./equipment-parser.mjs";
 import { defaultFeatureDefenseModifier } from "../rules/feature-defense.mjs";
+import { format, localize } from "../i18n.mjs";
 
 export class SW25Importer {
   static async open(actor = null) {
     const content = `
       <form class="sw25-import-form">
-        <p>Paste a Sword World 2.5 Reference Wiki URL. Supports <strong>races, classes, combat feats, spells, weapons, armour, shields, and equipment</strong>.</p>
+        <p>${localize("SW25.Dialogs.ImportPageIntro", "Paste a Sword World 2.5 Reference Wiki URL. Supports races, classes, combat feats, spells, weapons, armour, shields, and equipment.")}</p>
         <div class="form-group">
-          <label>Page URL</label>
+          <label>${localize("SW25.Common.PageURL", "Page URL")}</label>
           <input type="url" name="url" placeholder="http://sw25.wikidot.com/race:grassrunner" autofocus>
         </div>
-        <p class="notes">Imported data is stored locally. The source website is not needed afterward.</p>
+        <p class="notes">${localize("SW25.Dialogs.ImportPageNote", "Imported data is stored locally. The source website is not needed afterward.")}</p>
       </form>`;
 
     return new Promise(resolve => {
       new Dialog({
-        title: "Import Sword World Page",
+        title: localize("SW25.Dialogs.ImportPageTitle", "Import Sword World Page"),
         content,
         buttons: {
           import: {
             icon: '<i class="fas fa-file-import"></i>',
-            label: "Import",
+            label: localize("SW25.Common.Import", "Import"),
             callback: async html => {
               const url = String(html.find('[name="url"]').val() ?? '').trim();
               try {
                 const result = await this.importUrl(url, actor);
-                ui.notifications.info(`Imported ${result.name}.`);
+                ui.notifications.info(format("SW25.Notifications.MonsterImported", { name: result.name }, `Imported ${result.name}.`));
                 resolve(result);
               } catch (error) {
                 console.error("Sword World 2.5 | Import failed", error);
-                ui.notifications.error(error.message || "The page could not be imported.");
+                ui.notifications.error(error.message || localize("SW25.Notifications.PageImportFailed", "The page could not be imported."));
                 resolve(null);
               }
             }
           },
-          cancel: { label: "Cancel", callback: () => resolve(null) }
+          cancel: { label: localize("SW25.Common.Cancel", "Cancel"), callback: () => resolve(null) }
         },
         default: "import"
       }).render(true);
@@ -43,19 +44,19 @@ export class SW25Importer {
   }
 
   static async openClassFeature(actor, options = {}) {
-    const label = options.featureLabel || "Class Ability";
+    const label = options.featureLabel || localize("SW25.ClassTab.Sections.ClassAbilities", "Class Ability");
     const example = options.prefix ? `http://sw25.wikidot.com/${options.prefix}example` : "http://sw25.wikidot.com/";
     const content = `<form class="sw25-import-form">
-      <p>Paste a Sword World 2.5 Reference Wiki URL for <strong>${foundry.utils.escapeHTML(label)}</strong>.</p>
-      <div class="form-group"><label>Page URL</label><input type="url" name="url" placeholder="${foundry.utils.escapeHTML(example)}" autofocus></div>
+      <p>${format("SW25.Dialogs.ImportClassFeatureIntro", { label: `<strong>${foundry.utils.escapeHTML(label)}</strong>` }, `Paste a Sword World 2.5 Reference Wiki URL for <strong>${foundry.utils.escapeHTML(label)}</strong>.`)}</p>
+      <div class="form-group"><label>${localize("SW25.Common.PageURL", "Page URL")}</label><input type="url" name="url" placeholder="${foundry.utils.escapeHTML(example)}" autofocus></div>
     </form>`;
     return new Promise(resolve => new Dialog({
-      title: `Import ${label}`,
+      title: format("SW25.Dialogs.AddSimpleItem", { label }, `Import ${label}`),
       content,
       buttons: {
         import: {
           icon: '<i class="fas fa-file-import"></i>',
-          label: "Import",
+          label: localize("SW25.Common.Import", "Import"),
           callback: async html => {
             try {
               const url = this.normalizeUrl(String(html.find('[name="url"]').val() || "").trim());
@@ -66,16 +67,16 @@ export class SW25Importer {
               const fetched = await this.fetchPage(url);
               const parsed = this.parseClassFeature(fetched.text, url, options);
               const item = await this.createClassFeature(parsed, actor);
-              ui.notifications.info(`Imported ${item.name}.`);
+              ui.notifications.info(format("SW25.Notifications.MonsterImported", { name: item.name }, `Imported ${item.name}.`));
               resolve(item);
             } catch (error) {
               console.error("Sword World 2.5 | Class feature import failed", error);
-              ui.notifications.error(error.message || `Could not import ${label}.`);
+              ui.notifications.error(error.message || format("SW25.Notifications.ClassFeatureImportFailed", { label }, `Could not import ${label}.`));
               resolve(null);
             }
           }
         },
-        cancel: { label: "Cancel", callback: () => resolve(null) }
+        cancel: { label: localize("SW25.Common.Cancel", "Cancel"), callback: () => resolve(null) }
       },
       default: "import",
       close: () => resolve(null)
@@ -85,18 +86,18 @@ export class SW25Importer {
   static async openSpellList(actor, options = {}) {
     if (!actor) throw new Error("Bulk spell importing requires a character.");
     const content = `<form class="sw25-import-form">
-      <p>Paste a spell-list page and choose the highest spell level to import. Spells from that level and every lower level will be added.</p>
-      <div class="form-group"><label>Spell-list URL</label><input type="url" name="url" value="https://sw25.wikidot.com/spells:magitech" autofocus></div>
-      <div class="form-group"><label>Import through level</label><input type="number" name="level" value="1" min="1" max="99"></div>
-      <p class="notes">Existing spells for this class are ignored.</p>
+      <p>${localize("SW25.Dialogs.BulkImportSpellsIntro", "Paste a spell-list page and choose the highest spell level to import. Spells from that level and every lower level will be added.")}</p>
+      <div class="form-group"><label>${localize("SW25.Dialogs.SpellListURL", "Spell-list URL")}</label><input type="url" name="url" value="https://sw25.wikidot.com/spells:magitech" autofocus></div>
+      <div class="form-group"><label>${localize("SW25.Dialogs.ImportThroughLevel", "Import through level")}</label><input type="number" name="level" value="1" min="1" max="99"></div>
+      <p class="notes">${localize("SW25.Dialogs.BulkImportSpellsNote", "Existing spells for this class are ignored.")}</p>
     </form>`;
     return new Promise(resolve => new Dialog({
-      title:`Bulk Import ${options.className || "Class"} Spells`,
+      title: format("SW25.Dialogs.BulkImportSpellsTitle", { className: options.className || localize("SW25.Dialogs.DefaultClass", "Class") }, `Bulk Import ${options.className || "Class"} Spells`),
       content,
       buttons:{
         import:{
           icon:'<i class="fas fa-layer-group"></i>',
-          label:"Import Spells",
+          label:localize("SW25.Dialogs.ImportSpellsButton", "Import Spells"),
           callback:async html => {
             try {
               const result = await this.importSpellList(
@@ -105,16 +106,16 @@ export class SW25Importer {
                 actor,
                 options
               );
-              ui.notifications.info(`Imported ${result.imported} spells; skipped ${result.skipped} duplicate${result.skipped === 1 ? "" : "s"}.`);
+              ui.notifications.info(format("SW25.Notifications.BulkSpellImportSummary", { imported: result.imported, skipped: result.skipped }, `Imported ${result.imported} spells; skipped ${result.skipped} duplicate${result.skipped === 1 ? "" : "s"}.`));
               resolve(result);
             } catch (error) {
               console.error("Sword World 2.5 | Bulk spell import failed", error);
-              ui.notifications.error(error.message || "The spell list could not be imported.");
+              ui.notifications.error(error.message || localize("SW25.Notifications.BulkSpellImportFailed", "The spell list could not be imported."));
               resolve(null);
             }
           }
         },
-        cancel:{ label:"Cancel", callback:()=>resolve(null) }
+        cancel:{ label:localize("SW25.Common.Cancel", "Cancel"), callback:()=>resolve(null) }
       },
       default:"import",
       close:()=>resolve(null)
@@ -204,7 +205,7 @@ export class SW25Importer {
       }
     }
     actor.sheet?.render(false);
-    if (failures.length) ui.notifications.warn(`${failures.length} spell${failures.length === 1 ? "" : "s"} could not be downloaded; see the console for links.`);
+    if (failures.length) ui.notifications.warn(format("SW25.Notifications.SpellImportFailedCount", { count: failures.length }, `${failures.length} spell${failures.length === 1 ? "" : "s"} could not be downloaded; see the console for links.`));
     return { imported, skipped, failed:failures.length, total:entries.length };
   }
 
@@ -590,9 +591,9 @@ export class SW25Importer {
   static async selectEquipment(tables = []) {
     const categoryOptions = tables.map((table, index) => `<option value="${index}">${foundry.utils.escapeHTML(table.name)} (${table.items.length})</option>`).join("");
     const categoryIndex = await new Promise(resolve => new Dialog({
-      title:"Choose Equipment Category",
-      content:`<form><div class="form-group"><label>Category</label><select name="category">${categoryOptions}</select></div></form>`,
-      buttons:{ next:{label:"Next",callback:html=>resolve(Number(html.find('[name="category"]').val()))}, cancel:{label:"Cancel",callback:()=>resolve(null)} },
+      title:localize("SW25.Dialogs.ChooseEquipmentCategory", "Choose Equipment Category"),
+      content:`<form><div class="form-group"><label>${localize("SW25.Common.Category", "Category")}</label><select name="category">${categoryOptions}</select></div></form>`,
+      buttons:{ next:{label:localize("SW25.Common.Next", "Next"),callback:html=>resolve(Number(html.find('[name="category"]').val()))}, cancel:{label:localize("SW25.Common.Cancel", "Cancel"),callback:()=>resolve(null)} },
       default:"next", close:()=>resolve(null)
     }).render(true));
     if (categoryIndex === null) return null;
@@ -600,8 +601,8 @@ export class SW25Importer {
     const itemOptions = table.items.map((item, index) => `<option value="${index}">${foundry.utils.escapeHTML(`${item.name} — ${item.priceText}G${item.stance && item.stance !== "-" ? `, ${item.stance}` : ""}`)}</option>`).join("");
     const itemIndex = await new Promise(resolve => new Dialog({
       title:table.name,
-      content:`<form><div class="form-group"><label>Equipment</label><select name="item">${itemOptions}</select></div></form>`,
-      buttons:{ import:{label:"Import",callback:html=>resolve(Number(html.find('[name="item"]').val()))}, cancel:{label:"Cancel",callback:()=>resolve(null)} },
+      content:`<form><div class="form-group"><label>${localize("SW25.Dialogs.Equipment", "Equipment")}</label><select name="item">${itemOptions}</select></div></form>`,
+      buttons:{ import:{label:localize("SW25.Common.Import", "Import"),callback:html=>resolve(Number(html.find('[name="item"]').val()))}, cancel:{label:localize("SW25.Common.Cancel", "Cancel"),callback:()=>resolve(null)} },
       default:"import", close:()=>resolve(null)
     }).render(true));
     return itemIndex === null ? null : table.items[itemIndex];
@@ -1219,13 +1220,13 @@ export class SW25Importer {
     tables = [...byName.values()];
     if (!tables.length) throw new Error("No armour or shield tables were found on this page.");
     const tableOptions=tables.map((t,i)=>`<option value="${i}">${t.name} (${t.items.length})</option>`).join("");
-    const content=`<form><div class="form-group"><label>Armour Table</label><select name="table">${tableOptions}</select></div></form>`;
-    const tableIndex=await new Promise(resolve=>new Dialog({title:"Choose Armour Table",content,buttons:{next:{label:"Next",callback:h=>resolve(Number(h.find('[name=table]').val()))},cancel:{label:"Cancel",callback:()=>resolve(null)}},default:"next",close:()=>resolve(null)}).render(true));
+    const content=`<form><div class="form-group"><label>${localize("SW25.Dialogs.ArmourTable", "Armour Table")}</label><select name="table">${tableOptions}</select></div></form>`;
+    const tableIndex=await new Promise(resolve=>new Dialog({title:localize("SW25.Dialogs.ChooseArmourTable", "Choose Armour Table"),content,buttons:{next:{label:localize("SW25.Common.Next", "Next"),callback:h=>resolve(Number(h.find('[name=table]').val()))},cancel:{label:localize("SW25.Common.Cancel", "Cancel"),callback:()=>resolve(null)}},default:"next",close:()=>resolve(null)}).render(true));
     if (tableIndex===null) return {name:"Armour import cancelled"};
     const table=tables[tableIndex];
     if (!table?.items?.length) throw new Error(`No armour or shield entries were found in ${table?.name || "the selected table"}.`);
-    const rows=table.items.map((item,i)=>`<option value="${i}">${item.name} — Min STR ${item.minStrength}, Evasion ${item.evasion}, Defense ${item.defence}</option>`).join("");
-    const chosen=await new Promise(resolve=>new Dialog({title:table.name,content:`<form><div class="form-group"><label>Armour</label><select name="item">${rows}</select></div></form>`,buttons:{import:{label:"Import",callback:h=>resolve(Number(h.find('[name=item]').val()))},cancel:{label:"Cancel",callback:()=>resolve(null)}},default:"import",close:()=>resolve(null)}).render(true));
+    const rows=table.items.map((item,i)=>`<option value="${i}">${format("SW25.Dialogs.ArmourOptionSummary", { name: item.name, minStrength: item.minStrength, evasion: item.evasion, defence: item.defence }, `${item.name} — Min STR ${item.minStrength}, Evasion ${item.evasion}, Defense ${item.defence}`)}</option>`).join("");
+    const chosen=await new Promise(resolve=>new Dialog({title:table.name,content:`<form><div class="form-group"><label>${localize("SW25.Dialogs.Armour", "Armour")}</label><select name="item">${rows}</select></div></form>`,buttons:{import:{label:localize("SW25.Common.Import", "Import"),callback:h=>resolve(Number(h.find('[name=item]').val()))},cancel:{label:localize("SW25.Common.Cancel", "Cancel"),callback:()=>resolve(null)}},default:"import",close:()=>resolve(null)}).render(true));
     if (chosen===null) return {name:"Armour import cancelled"};
     const item=table.items[chosen];
     const document={name:item.name,type:"armour",system:{minStrength:item.minStrength,evasion:item.evasion,defence:item.defence,magicalDefence:item.magicalDefence,notes:item.notes,description:item.notes,equipped:Boolean(actor),sourceUrl}};
@@ -1411,7 +1412,7 @@ export class SW25Importer {
         ...Object.fromEntries(Object.entries(system).map(([field, value]) => [`system.${field}`, value]))
       });
       item = existing;
-      ui.notifications.info(`${importedName} was updated with imported class details.`);
+      ui.notifications.info(format("SW25.Notifications.ClassUpdated", { name: importedName }, `${importedName} was updated with imported class details.`));
     } else {
       [item] = await actor.createEmbeddedDocuments("Item", [{
         name: importedName,
@@ -1595,7 +1596,7 @@ export class SW25Importer {
         )
       });
       item = existing;
-      ui.notifications.info(`${parsed.name} was updated with imported feat details.`);
+      ui.notifications.info(format("SW25.Notifications.FeatUpdated", { name: parsed.name }, `${parsed.name} was updated with imported feat details.`));
     } else {
       [item] = await actor.createEmbeddedDocuments("Item", [{
         name: parsed.name || "Imported Combat Feat",
@@ -1870,14 +1871,14 @@ export class SW25Importer {
     });
 
     const rankOptions = ranks
-      .map((rank, index) => `<option value="${index}">${foundry.utils.escapeHTML(rank)}-Rank (${grouped.get(rank).length})</option>`)
+      .map((rank, index) => `<option value="${index}">${foundry.utils.escapeHTML(format("SW25.Dialogs.RankCount", { rank, count: grouped.get(rank).length }, `${rank}-Rank (${grouped.get(rank).length})`))}</option>`)
       .join("");
     const rankIndex = await new Promise(resolve => new Dialog({
-      title: "Choose Weapon Rank",
-      content: `<form><div class="form-group"><label>Weapon Rank</label><select name="rank">${rankOptions}</select></div></form>`,
+      title: localize("SW25.Dialogs.ChooseWeaponRank", "Choose Weapon Rank"),
+      content: `<form><div class="form-group"><label>${localize("SW25.Dialogs.WeaponRank", "Weapon Rank")}</label><select name="rank">${rankOptions}</select></div></form>`,
       buttons: {
-        next: { label: "Next", callback: html => resolve(Number(html.find('[name="rank"]').val())) },
-        cancel: { label: "Cancel", callback: () => resolve(null) }
+        next: { label: localize("SW25.Common.Next", "Next"), callback: html => resolve(Number(html.find('[name="rank"]').val())) },
+        cancel: { label: localize("SW25.Common.Cancel", "Cancel"), callback: () => resolve(null) }
       },
       default: "next",
       close: () => resolve(null)
@@ -1890,15 +1891,17 @@ export class SW25Importer {
       const weapon = stances[0];
       const stanceList = stances.map(entry => entry.stance).filter(Boolean).join(" / ");
       const stance = stanceList ? ` (${stanceList})` : "";
-      const label = `${weapon.name}${stance} — ${stances.length > 1 ? `${stances.length} stances` : `Min STR ${weapon.minStrength}, Accuracy ${weapon.accuracy}, Power ${weapon.power}, Critical ${weapon.critical}`}`;
+      const label = stances.length > 1
+        ? `${weapon.name}${stance} — ${format("SW25.Dialogs.StancesCount", { count: stances.length }, `${stances.length} stances`)}`
+        : format("SW25.Dialogs.WeaponOptionSummary", { name: weapon.name, stance, minStrength: weapon.minStrength, accuracy: weapon.accuracy, power: weapon.power, critical: weapon.critical }, `${weapon.name}${stance} — Min STR ${weapon.minStrength}, Accuracy ${weapon.accuracy}, Power ${weapon.power}, Critical ${weapon.critical}`);
       return `<option value="${index}">${foundry.utils.escapeHTML(label)}</option>`;
     }).join("");
     const weaponIndex = await new Promise(resolve => new Dialog({
-      title: `${category || "Weapons"}: ${rank}-Rank`,
-      content: `<form><div class="form-group"><label>Weapon</label><select name="weapon">${weaponOptions}</select></div></form>`,
+      title: `${category || localize("SW25.Dialogs.DefaultWeapons", "Weapons")}: ${format("SW25.Dialogs.RankOption", { rank }, `${rank}-Rank`)}`,
+      content: `<form><div class="form-group"><label>${localize("SW25.Weapons.Weapon", "Weapon")}</label><select name="weapon">${weaponOptions}</select></div></form>`,
       buttons: {
-        import: { label: "Import", callback: html => resolve(Number(html.find('[name="weapon"]').val())) },
-        cancel: { label: "Cancel", callback: () => resolve(null) }
+        import: { label: localize("SW25.Common.Import", "Import"), callback: html => resolve(Number(html.find('[name="weapon"]').val())) },
+        cancel: { label: localize("SW25.Common.Cancel", "Cancel"), callback: () => resolve(null) }
       },
       default: "import",
       close: () => resolve(null)
@@ -1984,7 +1987,7 @@ export class SW25Importer {
       }
       if (create.length) await actor.createEmbeddedDocuments("Item", create);
       actor.sheet?.render(false);
-      ui.notifications.info(`Imported ${docs.length} weapons.`);
+      ui.notifications.info(format("SW25.Notifications.WeaponsImportedCount", { count: docs.length }, `Imported ${docs.length} weapons.`));
       return docs;
     }
 
@@ -2482,20 +2485,20 @@ export class SW25Importer {
 
   static async promptBackground(actor, raceName, tables = []) {
     if (!actor || !tables.length) {
-      ui.notifications.warn(`No background tables were found for ${raceName}.`);
+      ui.notifications.warn(format("SW25.Notifications.NoBackgroundTables", { race: raceName }, `No background tables were found for ${raceName}.`));
       return null;
     }
 
     const tableIndex = tables.length === 1 ? 0 : await new Promise(resolve => {
       const options = tables.map((table, index) =>
-        `<option value="${index}">${foundry.utils.escapeHTML(table.name)} (${table.entries.length} entries)</option>`
+        `<option value="${index}">${foundry.utils.escapeHTML(format("SW25.Dialogs.BackgroundTableOption", { name: table.name, count: table.entries.length }, `${table.name} (${table.entries.length} entries)`))}</option>`
       ).join("");
       new Dialog({
-        title: `Choose ${raceName} Background Table`,
-        content: `<form><div class="form-group"><label>Background Table</label><select name="table-index">${options}</select></div></form>`,
+        title: format("SW25.Dialogs.ChooseBackgroundTable", { race: raceName }, `Choose ${raceName} Background Table`),
+        content: `<form><div class="form-group"><label>${localize("SW25.Dialogs.BackgroundTable", "Background Table")}</label><select name="table-index">${options}</select></div></form>`,
         buttons: {
-          choose: { label: "Choose Table", callback: html => resolve(Number(html.find('[name="table-index"]').val())) },
-          skip: { label: "Skip", callback: () => resolve(null) }
+          choose: { label: localize("SW25.Dialogs.ChooseTable", "Choose Table"), callback: html => resolve(Number(html.find('[name="table-index"]').val())) },
+          skip: { label: localize("SW25.Common.Skip", "Skip"), callback: () => resolve(null) }
         },
         default: "choose",
         close: () => resolve(null)
@@ -2510,30 +2513,30 @@ export class SW25Importer {
       const rows = table.entries.map((entry, index) => `
         <label class="sw25-background-choice" data-index="${index}">
           <input type="radio" name="background-entry" value="${index}" ${fixed && index === 0 ? "checked" : ""}>
-          <span>${foundry.utils.escapeHTML(entry.roll?.label || "Choice")}</span>
+          <span>${foundry.utils.escapeHTML(entry.roll?.label || localize("SW25.Dialogs.ChoiceLabel", "Choice"))}</span>
           <strong>${foundry.utils.escapeHTML(entry.name)}</strong>
           <span>${foundry.utils.escapeHTML(entry.startingClassesText || "—")}</span>
           <span>${entry.skill}/${entry.body}/${entry.mind}</span>
-          <span>${entry.experience.toLocaleString()} XP</span>
+          <span>${format("SW25.Dialogs.XPAmount", { value: entry.experience.toLocaleString() }, `${entry.experience.toLocaleString()} XP`)}</span>
         </label>`).join("");
 
       new Dialog({
         title: `${raceName}: ${table.name}`,
         content: `
           <div class="sw25-background-prompt">
-            <p>${fixed ? "This race has one fixed background." : rollable ? "Choose a background directly, or roll 2d6 and use the matching row." : "Choose one of the backgrounds in this table."}</p>
-            <div class="sw25-background-heading"><span>${rollable ? "2d" : "Type"}</span><span>Background</span><span>Starting Classes</span><span>Skill/Body/Mind</span><span>Experience</span></div>
+            <p>${fixed ? localize("SW25.Dialogs.BackgroundFixedHint", "This race has one fixed background.") : rollable ? localize("SW25.Dialogs.BackgroundRollHint", "Choose a background directly, or roll 2d6 and use the matching row.") : localize("SW25.Dialogs.BackgroundChoiceHint", "Choose one of the backgrounds in this table.")}</p>
+            <div class="sw25-background-heading"><span>${rollable ? localize("SW25.Dialogs.Roll2d", "2d") : localize("SW25.Common.Type", "Type")}</span><span>${localize("SW25.Biography.Background", "Background")}</span><span>${localize("SW25.Dialogs.StartingClasses", "Starting Classes")}</span><span>${localize("SW25.Dialogs.SkillBodyMind", "Skill/Body/Mind")}</span><span>${localize("SW25.Dialogs.Experience", "Experience")}</span></div>
             ${rows}
-            ${rollable ? '<div class="sw25-background-roll-result"><button type="button" class="roll-background"><i class="fas fa-dice"></i> Roll 2d6</button><strong class="rolled-background-result"></strong></div>' : ""}
+            ${rollable ? `<div class="sw25-background-roll-result"><button type="button" class="roll-background"><i class="fas fa-dice"></i> ${localize("SW25.Dialogs.Roll2d6", "Roll 2d6")}</button><strong class="rolled-background-result"></strong></div>` : ""}
           </div>`,
         buttons: {
           apply: {
             icon: '<i class="fas fa-check"></i>',
-            label: "Apply Background",
+            label: localize("SW25.Dialogs.ApplyBackground", "Apply Background"),
             callback: async html => {
               const selected = html.find('[name="background-entry"]:checked').val();
               if (selected === undefined) {
-                ui.notifications.warn("Choose or roll a background first.");
+                ui.notifications.warn(localize("SW25.Notifications.ChooseOrRollBackground", "Choose or roll a background first."));
                 return false;
               }
               const entry = table.entries[Number(selected)];
@@ -2541,7 +2544,7 @@ export class SW25Importer {
               resolve(entry);
             }
           },
-          skip: { label: "Skip", callback: () => resolve(null) }
+          skip: { label: localize("SW25.Common.Skip", "Skip"), callback: () => resolve(null) }
         },
         default: "apply",
         render: html => {
@@ -2555,7 +2558,7 @@ export class SW25Importer {
               html.find(`.sw25-background-choice[data-index="${index}"]`).addClass("rolled-selected");
               html.find(".rolled-background-result").text(`${roll.total}: ${table.entries[index].name}`);
             } else {
-              html.find(".rolled-background-result").text(`${roll.total}: no matching entry`);
+              html.find(".rolled-background-result").text(format("SW25.Dialogs.NoMatchingEntry", { total: roll.total }, `${roll.total}: no matching entry`));
             }
           });
         },
@@ -2597,7 +2600,7 @@ export class SW25Importer {
 
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
-      content: `<div class="sw25-chat-card"><h3>${foundry.utils.escapeHTML(entry.name)}</h3><p><strong>Race:</strong> ${foundry.utils.escapeHTML(raceName)}</p><p><strong>Starting Classes:</strong> ${foundry.utils.escapeHTML(entry.startingClassesText || "None")}</p><p><strong>Skill/Body/Mind:</strong> ${entry.skill}/${entry.body}/${entry.mind}</p><p><strong>Experience:</strong> ${entry.experience.toLocaleString()} XP</p></div>`
+      content: `<div class="sw25-chat-card"><h3>${foundry.utils.escapeHTML(entry.name)}</h3><p><strong>${localize("SW25.Biography.Race", "Race")}:</strong> ${foundry.utils.escapeHTML(raceName)}</p><p><strong>${localize("SW25.Dialogs.StartingClasses", "Starting Classes")}:</strong> ${foundry.utils.escapeHTML(entry.startingClassesText || localize("SW25.Common.None", "None"))}</p><p><strong>${localize("SW25.Dialogs.SkillBodyMind", "Skill/Body/Mind")}:</strong> ${entry.skill}/${entry.body}/${entry.mind}</p><p><strong>${localize("SW25.Dialogs.Experience", "Experience")}:</strong> ${format("SW25.Dialogs.XPAmount", { value: entry.experience.toLocaleString() }, `${entry.experience.toLocaleString()} XP`)}</p></div>`
     });
   }
 
@@ -2646,25 +2649,25 @@ export class SW25Importer {
       <div class="sw25-correction-prompt-row" data-letter="${letter}" data-formula="${foundry.utils.escapeHTML(formula)}">
         <strong>${letter.toUpperCase()}</strong>
         <span class="correction-formula">${foundry.utils.escapeHTML(formula)}</span>
-        <button type="button" class="roll-one-correction"><i class="fas fa-dice-d6"></i> Roll</button>
+        <button type="button" class="roll-one-correction"><i class="fas fa-dice-d6"></i> ${localize("SW25.Common.Roll", "Roll")}</button>
         <input type="number" class="correction-result" name="result-${letter}" placeholder="—">
       </div>`).join("");
 
     return new Promise(resolve => {
       new Dialog({
-        title: `Roll ${raceName} Ability Corrections`,
+        title: format("SW25.Dialogs.RollCorrectionsTitle", { race: raceName }, `Roll ${raceName} Ability Corrections`),
         content: `
           <div class="sw25-correction-prompt">
-            <p>Roll each correction separately. You may reroll any row before applying the displayed results.</p>
+            <p>${localize("SW25.Dialogs.RollCorrectionsIntro", "Roll each correction separately. You may reroll any row before applying the displayed results.")}</p>
             <div class="sw25-correction-prompt-heading">
-              <strong>Ability</strong><strong>Dice</strong><strong>Roll</strong><strong>Result</strong>
+              <strong>${localize("SW25.Dialogs.AbilityCol", "Ability")}</strong><strong>${localize("SW25.Dialogs.DiceCol", "Dice")}</strong><strong>${localize("SW25.Common.Roll", "Roll")}</strong><strong>${localize("SW25.Dialogs.ResultCol", "Result")}</strong>
             </div>
             ${rows}
           </div>`,
         buttons: {
           apply: {
             icon: '<i class="fas fa-check"></i>',
-            label: "Apply Results",
+            label: localize("SW25.Dialogs.ApplyResults", "Apply Results"),
             callback: async html => {
               const updates = {};
               const results = [];
@@ -2672,7 +2675,7 @@ export class SW25Importer {
               for (const [letter, formula] of entries) {
                 const raw = html.find(`[name="result-${letter}"]`).val();
                 if (raw === "" || raw === null || raw === undefined) {
-                  ui.notifications.warn("Roll or enter a result for every correction before applying them.");
+                  ui.notifications.warn(localize("SW25.Notifications.EnterAllCorrections", "Roll or enter a result for every correction before applying them."));
                   return false;
                 }
                 const value = Number(raw);
@@ -2683,12 +2686,12 @@ export class SW25Importer {
               await actor.update(updates);
               await ChatMessage.create({
                 speaker: ChatMessage.getSpeaker({ actor }),
-                content: `<div class="sw25-chat-card"><h3>${foundry.utils.escapeHTML(raceName)} Ability Corrections</h3><p>${results.join("<br>")}</p></div>`
+                content: `<div class="sw25-chat-card"><h3>${format("SW25.Dialogs.AbilityCorrectionsCardTitle", { race: foundry.utils.escapeHTML(raceName) }, `${foundry.utils.escapeHTML(raceName)} Ability Corrections`)}</h3><p>${results.join("<br>")}</p></div>`
               });
               resolve(updates);
             }
           },
-          skip: { label: "Skip", callback: () => resolve(null) }
+          skip: { label: localize("SW25.Common.Skip", "Skip"), callback: () => resolve(null) }
         },
         default: "apply",
         render: html => {
@@ -2703,7 +2706,7 @@ export class SW25Importer {
             try {
               const roll = await new Roll(formula).evaluate();
               $(row).find(".correction-result").val(roll.total).trigger("change");
-              button.html('<i class="fas fa-dice-d6"></i> Reroll');
+              button.html(`<i class="fas fa-dice-d6"></i> ${localize("SW25.Dialogs.Reroll", "Reroll")}`);
             } finally {
               button.prop("disabled", false);
             }
@@ -2827,7 +2830,7 @@ Contractors gain the ability to release the Magitech Angel from its dormant stat
           sourceUrl: parsed.sourceUrl,
           racialSection: this.extractRacialAbilitySection(parsed.rawText)
         });
-        ui.notifications.warn(`No racial abilities were found for ${parsed.name}.`);
+        ui.notifications.warn(format("SW25.Notifications.NoRacialAbilitiesFound", { name: parsed.name }, `No racial abilities were found for ${parsed.name}.`));
       }
 
       if (Number(parsed.soulscars) > 0) {

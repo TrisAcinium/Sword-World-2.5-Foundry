@@ -1,5 +1,6 @@
 import { damageApplicationButton } from "../combat/damage-application.mjs";
 import { criticalFailureHTML, isCriticalFailure, markCriticalFailure } from "./critical-failure.mjs";
+import { format, localize } from "../i18n.mjs";
 
 const WOLFS_BITE_BANDS = [
   { min:2, max:6, bonus:0, damageType:"physical", text:"Magic Power points as physical damage." },
@@ -120,7 +121,7 @@ export async function rollNaturalPower({ actor, spell }) {
   const escape = value => foundry.utils.escapeHTML(String(value || ""));
   await roll.toMessage({
     speaker:ChatMessage.getSpeaker({ actor }),
-    flavor:`<div class="sw25-chat-card sw25-natural-power-result"><h3>${escape(spell.name)}</h3><p><strong>Power-table roll:</strong> ${diceTotal} → ${gained} MP</p><p><strong>Unused MP gained from this spell is lost when this character ends their turn.</strong></p><button type="button" data-sw25-chat-action="add-natural-power" data-actor-id="${actor.id}" data-mp="${gained}"><i class="fas fa-plus"></i> Add ${gained} MP</button></div>`
+    flavor:`<div class="sw25-chat-card sw25-natural-power-result"><h3>${escape(spell.name)}</h3><p><strong>${localize("SW25.CombatCard.PowerTableRoll", "Power-table roll")}:</strong> ${diceTotal} → ${gained} MP</p><p><strong>${localize("SW25.CombatCard.NaturalPowerWarning", "Unused MP gained from this spell is lost when this character ends their turn.")}</strong></p><button type="button" data-sw25-chat-action="add-natural-power" data-actor-id="${actor.id}" data-mp="${gained}"><i class="fas fa-plus"></i> ${format("SW25.CombatCard.AddMPButton", { mp: gained }, `Add ${gained} MP`)}</button></div>`
   });
   return gained;
 }
@@ -147,28 +148,31 @@ export async function rollSpecialSpellDamage({ actor, spell, castingClass }) {
   if (!bands.length) return false;
   const previous = actor.getFlag("sword-world-25", "lastMagicPowerRoll");
   if (!previous || !Number.isFinite(Number(previous.total))) {
-    ui.notifications.warn(`Roll ${castingClass.name} Magic Power before casting ${spell.name}.`);
+    ui.notifications.warn(format("SW25.Notifications.RollMagicPowerBeforeSpell", { className: castingClass.name, spell: spell.name }, `Roll ${castingClass.name} Magic Power before casting ${spell.name}.`));
     return false;
   }
   if (previous.classId && String(previous.classId) !== String(castingClass.id)) {
-    ui.notifications.warn(`The previous Magic Power roll was for another class. Roll ${castingClass.name} Magic Power first.`);
+    ui.notifications.warn(format("SW25.Notifications.RollMagicPowerForOtherClass", { className: castingClass.name }, `The previous Magic Power roll was for another class. Roll ${castingClass.name} Magic Power first.`));
     return false;
   }
-  if (previous.criticalFailure) return ui.notifications.warn("The previous Magic Power roll was a critical failure.");
+  if (previous.criticalFailure) return ui.notifications.warn(localize("SW25.Notifications.PreviousMagicPowerCritFail", "The previous Magic Power roll was a critical failure."));
 
   const roll = await new Roll("2d6").evaluate();
   const criticalFailure = await markCriticalFailure(actor, roll);
   if (criticalFailure) {
-    await roll.toMessage({ speaker:ChatMessage.getSpeaker({ actor }), flavor:`<div class="sw25-chat-card"><h3>${foundry.utils.escapeHTML(spell.name)} Damage</h3>${criticalFailureHTML()}<p>No damage is dealt.</p></div>` });
+    await roll.toMessage({ speaker:ChatMessage.getSpeaker({ actor }), flavor:`<div class="sw25-chat-card"><h3>${format("SW25.CombatCard.SpellDamageTitle", { name: foundry.utils.escapeHTML(spell.name) }, `${foundry.utils.escapeHTML(spell.name)} Damage`)}</h3>${criticalFailureHTML()}<p>${localize("SW25.CombatCard.NoDamageDealt", "No damage is dealt.")}</p></div>` });
     return false;
   }
   const resolved = resolveSpecialSpellDamage(bands, roll.total, previous.total);
   if (!resolved) return false;
   const type = String(resolved.band.damageType || "physical").toLowerCase() === "magical" ? "magical" : "physical";
   const escape = value => foundry.utils.escapeHTML(String(value || ""));
+  const bandText = Number(resolved.band.bonus)
+    ? format("SW25.CombatCard.SpecialDamageBandBonus", { bonus: Number(resolved.band.bonus) }, resolved.band.text)
+    : localize("SW25.CombatCard.SpecialDamageBandZero", resolved.band.text);
   await roll.toMessage({
     speaker:ChatMessage.getSpeaker({ actor }),
-    flavor:`<div class="sw25-chat-card sw25-spell-power-result"><h3>${escape(spell.name)} Damage</h3><p><strong>Damage-table roll:</strong> ${Number(roll.total)} (${Number(resolved.band.min)}–${Number(resolved.band.max)})</p><p>${escape(resolved.band.text)}</p><p><strong>Previous Magic Power roll:</strong> ${Number(previous.total)}</p>${resolved.bonus ? `<p><strong>Table bonus:</strong> +${resolved.bonus}</p>` : ""}<p class="sw25-weapon-total"><strong>Total: ${resolved.total}</strong></p>${damageApplicationButton(resolved.total, type)}</div>`
+    flavor:`<div class="sw25-chat-card sw25-spell-power-result"><h3>${format("SW25.CombatCard.SpellDamageTitle", { name: escape(spell.name) }, `${escape(spell.name)} Damage`)}</h3><p><strong>${localize("SW25.CombatCard.DamageTableRoll", "Damage-table roll")}:</strong> ${Number(roll.total)} (${Number(resolved.band.min)}–${Number(resolved.band.max)})</p><p>${escape(bandText)}</p><p><strong>${localize("SW25.CombatCard.PreviousMagicPowerRoll", "Previous Magic Power roll")}:</strong> ${Number(previous.total)}</p>${resolved.bonus ? `<p><strong>${localize("SW25.CombatCard.TableBonus", "Table bonus")}:</strong> +${resolved.bonus}</p>` : ""}<p class="sw25-weapon-total"><strong>${format("SW25.CombatCard.TotalValue", { total: resolved.total }, `Total: ${resolved.total}`)}</strong></p>${damageApplicationButton(resolved.total, type)}</div>`
   });
   return true;
 }
@@ -177,23 +181,23 @@ export async function rollDoubleStompDamage({ actor, spell, castingClass, target
   const bands = specialDamageBands(spell);
   const previous = actor.getFlag("sword-world-25", "lastMagicPowerRoll");
   if (!previous || !Number.isFinite(Number(previous.total)) || (previous.classId && String(previous.classId) !== String(castingClass.id))) {
-    ui.notifications.warn(`Roll ${castingClass.name} Magic Power before casting ${spell.name}.`);
+    ui.notifications.warn(format("SW25.Notifications.RollMagicPowerBeforeSpell", { className: castingClass.name, spell: spell.name }, `Roll ${castingClass.name} Magic Power before casting ${spell.name}.`));
     return false;
   }
-  if (previous.criticalFailure) return ui.notifications.warn("The previous Magic Power roll was a critical failure.");
+  if (previous.criticalFailure) return ui.notifications.warn(localize("SW25.Notifications.PreviousMagicPowerCritFail", "The previous Magic Power roll was a critical failure."));
   for (const token of targets) {
     const target = token.actor;
     const roll = await new Roll("2d6").evaluate();
     const criticalFailure = await markCriticalFailure(actor, roll);
     if (criticalFailure) {
-      await roll.toMessage({ speaker:ChatMessage.getSpeaker({ actor }), flavor:`<div class="sw25-chat-card"><h3>${foundry.utils.escapeHTML(spell.name)} — ${foundry.utils.escapeHTML(target?.name || "Target")}</h3>${criticalFailureHTML()}<p>No damage is dealt to this target.</p></div>` });
+      await roll.toMessage({ speaker:ChatMessage.getSpeaker({ actor }), flavor:`<div class="sw25-chat-card"><h3>${foundry.utils.escapeHTML(spell.name)} — ${foundry.utils.escapeHTML(target?.name || localize("SW25.Common.Target", "Target"))}</h3>${criticalFailureHTML()}<p>${localize("SW25.CombatCard.NoDamageToTarget", "No damage is dealt to this target.")}</p></div>` });
       continue;
     }
     const resolved = resolveSpecialSpellDamage(bands, roll.total, previous.total);
     if (!target || !resolved) continue;
     await roll.toMessage({
       speaker:ChatMessage.getSpeaker({ actor }),
-      flavor:`<div class="sw25-chat-card sw25-spell-power-result"><h3>${foundry.utils.escapeHTML(spell.name)} — ${foundry.utils.escapeHTML(target.name)}</h3><p><strong>Damage-table roll:</strong> ${Number(roll.total)} (${Number(resolved.band.min)}–${Number(resolved.band.max)})</p><p><strong>Previous Magic Power roll:</strong> ${Number(previous.total)}</p><p><strong>Table bonus:</strong> +${resolved.bonus}</p><p class="sw25-weapon-total"><strong>Total: ${resolved.total} physical damage</strong></p><p><em>Select ${foundry.utils.escapeHTML(target.name)} before applying this result.</em></p>${damageApplicationButton(resolved.total, "physical", false)}</div>`
+      flavor:`<div class="sw25-chat-card sw25-spell-power-result"><h3>${foundry.utils.escapeHTML(spell.name)} — ${foundry.utils.escapeHTML(target.name)}</h3><p><strong>${localize("SW25.CombatCard.DamageTableRoll", "Damage-table roll")}:</strong> ${Number(roll.total)} (${Number(resolved.band.min)}–${Number(resolved.band.max)})</p><p><strong>${localize("SW25.CombatCard.PreviousMagicPowerRoll", "Previous Magic Power roll")}:</strong> ${Number(previous.total)}</p><p><strong>${localize("SW25.CombatCard.TableBonus", "Table bonus")}:</strong> +${resolved.bonus}</p><p class="sw25-weapon-total"><strong>${format("SW25.CombatCard.TotalPhysicalDamage", { total: resolved.total }, `Total: ${resolved.total} physical damage`)}</strong></p><p><em>${format("SW25.CombatCard.SelectTargetBeforeApply", { name: foundry.utils.escapeHTML(target.name) }, `Select ${foundry.utils.escapeHTML(target.name)} before applying this result.`)}</em></p>${damageApplicationButton(resolved.total, "physical", false)}</div>`
     });
   }
   return true;

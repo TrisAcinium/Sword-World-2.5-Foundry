@@ -1,4 +1,5 @@
 import { damageApplicationButton } from "../combat/damage-application.mjs";
+import { format, localize } from "../i18n.mjs";
 
 const FLAG_SCOPE = "sword-world-25";
 const FLAG_KEY = "timedRegeneration";
@@ -33,13 +34,13 @@ export const exhaustiveSuckingTotal = magicPowerRoll => 18 + (Number(magicPowerR
 export async function resolveExhaustiveSucking({ actor, spell, castingClass }) {
   const previous = actor.getFlag(FLAG_SCOPE, "lastMagicPowerRoll");
   if (!previous || previous.criticalFailure || !Number.isFinite(Number(previous.total)) || (previous.classId && String(previous.classId) !== String(castingClass.id))) {
-    ui.notifications.warn(`Roll ${castingClass.name} Magic Power before casting ${spell.name}.`);
+    ui.notifications.warn(format("SW25.Notifications.RollMagicPowerBeforeSpell", { className: castingClass.name, spell: spell.name }, `Roll ${castingClass.name} Magic Power before casting ${spell.name}.`));
     return false;
   }
   const total = exhaustiveSuckingTotal(previous.total);
   await ChatMessage.create({
     speaker:ChatMessage.getSpeaker({ actor }),
-    content:`<div class="sw25-chat-card sw25-spell-power-result"><h3>${escape(spell.name)}</h3><p><strong>Previous Magic Power roll:</strong> ${Number(previous.total)}</p><p><strong>Damage:</strong> 18 + ${Number(previous.total)}</p><p class="sw25-weapon-total"><strong>Total: ${total} physical damage</strong></p>${damageApplicationButton(total, "physical", false)}<button type="button" data-sw25-chat-action="heal-exhaustive-sucking" data-actor-uuid="${escape(actor.uuid)}" data-healing="${total}"><i class="fas fa-heart"></i> Heal Caster ${total} HP</button><p><em>Do not apply the healing if the target has Poison Immunity.</em></p></div>`
+    content:`<div class="sw25-chat-card sw25-spell-power-result"><h3>${escape(spell.name)}</h3><p><strong>${localize("SW25.CombatCard.PreviousMagicPowerRoll", "Previous Magic Power roll")}:</strong> ${Number(previous.total)}</p><p><strong>${localize("SW25.CombatCard.DamageCalculationLabel", "Damage")}:</strong> 18 + ${Number(previous.total)}</p><p class="sw25-weapon-total"><strong>${format("SW25.CombatCard.TotalPhysicalDamage", { total }, `Total: ${total} physical damage`)}</strong></p>${damageApplicationButton(total, "physical", false)}<button type="button" data-sw25-chat-action="heal-exhaustive-sucking" data-actor-uuid="${escape(actor.uuid)}" data-healing="${total}"><i class="fas fa-heart"></i> ${format("SW25.CombatCard.HealCasterButton", { total }, `Heal Caster ${total} HP`)}</button><p><em>${localize("SW25.CombatCard.PoisonImmunityNote", "Do not apply the healing if the target has Poison Immunity.")}</em></p></div>`
   });
   return true;
 }
@@ -54,7 +55,7 @@ export function regenerationStep(currentHP, maximumHP, turnsRemaining, healing =
 }
 
 function effectButton(actor, effect) {
-  return `<button type="button" data-sw25-chat-action="end-regeneration" data-actor-uuid="${escape(actor.uuid)}" data-effect-id="${escape(effect.id)}"><i class="fas fa-times"></i> End Effect Early</button>`;
+  return `<button type="button" data-sw25-chat-action="end-regeneration" data-actor-uuid="${escape(actor.uuid)}" data-effect-id="${escape(effect.id)}"><i class="fas fa-times"></i> ${localize("SW25.CombatCard.EndEffectEarly", "End Effect Early")}</button>`;
 }
 
 async function storeEffects(actor, effects) {
@@ -74,7 +75,7 @@ async function beginRegeneration({ target, casterName, casterUuid = "", spellNam
   next.push(effect);
   await storeEffects(target, next);
   await ChatMessage.create({
-    content:`<div class="sw25-chat-card"><h3>${escape(spellName)}</h3><p><strong>${escape(target.name)}</strong> will recover ${Number(healing)} HP at the end of each of their next ${Number(turns)} turns.</p><p>The effect ends immediately if their HP reaches 0.</p>${effectButton(target, effect)}</div>`
+    content:`<div class="sw25-chat-card"><h3>${escape(spellName)}</h3><p>${format("SW25.CombatCard.RegenerationStarted", { target: `<strong>${escape(target.name)}</strong>`, healing: Number(healing), turns: Number(turns) }, `<strong>${escape(target.name)}</strong> will recover ${Number(healing)} HP at the end of each of their next ${Number(turns)} turns.`)}</p><p>${localize("SW25.CombatCard.RegenerationZeroHint", "The effect ends immediately if their HP reaches 0.")}</p>${effectButton(target, effect)}</div>`
   });
   return effect;
 }
@@ -84,9 +85,9 @@ export async function requestRegenerationSpell({ target, caster, spell }) {
   if (!data) return;
   const payload = { action:"begin-regeneration", targetUuid:target.uuid, casterUuid:caster.uuid, casterName:caster.name, spellName:spell.name, ...data };
   if (target.isOwner) return beginRegeneration({ target, casterName:caster.name, casterUuid:caster.uuid, spellName:spell.name, ...data });
-  if (!game.users.activeGM) return ui.notifications.error(`An active GM is required to apply ${spell.name} to that target.`);
+  if (!game.users.activeGM) return ui.notifications.error(format("SW25.Notifications.ActiveGMRequiredSpell", { spell: spell.name }, `An active GM is required to apply ${spell.name} to that target.`));
   game.socket.emit(SOCKET, payload);
-  ui.notifications.info(`${spell.name} sent to the GM for ${target.name}.`);
+  ui.notifications.info(format("SW25.Notifications.SpellSentToGM", { spell: spell.name, target: target.name }, `${spell.name} sent to the GM for ${target.name}.`));
 }
 
 export async function processRegenerationTurn(actor) {
@@ -104,7 +105,7 @@ export async function processRegenerationTurn(actor) {
     const updated = { ...effect, turnsRemaining:step.turnsRemaining };
     const turnNumber = Math.max(1, Number(effect.totalTurns || 6) - Number(effect.turnsRemaining || 6) + 1);
     await ChatMessage.create({
-      content:`<div class="sw25-chat-card"><h3>${escape(effect.spellName)} — Regeneration</h3><p><strong>${escape(actor.name)}</strong> recovers <strong>${step.healed} HP</strong>. (${hp}/${maximumHP})</p><p>Turn ${turnNumber} of ${Number(effect.totalTurns || 6)}.</p>${step.ended ? "<p><em>The effect has ended.</em></p>" : effectButton(actor, updated)}</div>`
+      content:`<div class="sw25-chat-card"><h3>${format("SW25.CombatCard.RegenerationTitle", { name: escape(effect.spellName) }, `${escape(effect.spellName)} — Regeneration`)}</h3><p>${format("SW25.CombatCard.RecoversHP", { name: `<strong>${escape(actor.name)}</strong>`, amount: `<strong>${step.healed} HP</strong>` }, `<strong>${escape(actor.name)}</strong> recovers <strong>${step.healed} HP</strong>.`)} (${hp}/${maximumHP})</p><p>${format("SW25.CombatCard.TurnProgress", { turn: turnNumber, total: Number(effect.totalTurns || 6) }, `Turn ${turnNumber} of ${Number(effect.totalTurns || 6)}.`)}</p>${step.ended ? `<p><em>${localize("SW25.CombatCard.EffectEnded", "The effect has ended.")}</em></p>` : effectButton(actor, updated)}</div>`
     });
     if (!step.ended) remaining.push(updated);
   }
@@ -116,43 +117,43 @@ export async function endRegenerationAtZero(actor) {
   const effects = actor?.getFlag(FLAG_SCOPE, FLAG_KEY);
   if (!Array.isArray(effects) || !effects.length) return;
   await actor.unsetFlag(FLAG_SCOPE, FLAG_KEY);
-  await ChatMessage.create({ content:`<div class="sw25-chat-card"><h3>Regeneration Ended</h3><p>${escape(actor.name)} reached 0 HP. All regeneration effects end.</p></div>` });
+  await ChatMessage.create({ content:`<div class="sw25-chat-card"><h3>${localize("SW25.CombatCard.RegenerationEndedTitle", "Regeneration Ended")}</h3><p>${format("SW25.CombatCard.RegenerationZeroEnded", { name: escape(actor.name) }, `${escape(actor.name)} reached 0 HP. All regeneration effects end.`)}</p></div>` });
 }
 
 async function cancelRegeneration(actor, effectId) {
   const stored = actor?.getFlag(FLAG_SCOPE, FLAG_KEY);
   if (!Array.isArray(stored)) return;
   const effect = stored.find(entry => entry.id === effectId);
-  if (!effect) return ui.notifications.info("That regeneration effect has already ended.");
+  if (!effect) return ui.notifications.info(localize("SW25.Notifications.RegenerationAlreadyEnded", "That regeneration effect has already ended."));
   await storeEffects(actor, stored.filter(entry => entry.id !== effectId));
-  await ChatMessage.create({ content:`<div class="sw25-chat-card"><h3>${escape(effect.spellName)} Ended Early</h3><p>The regeneration effect on ${escape(actor.name)} was ended early.</p></div>` });
+  await ChatMessage.create({ content:`<div class="sw25-chat-card"><h3>${format("SW25.CombatCard.EndedEarlyTitle", { name: escape(effect.spellName) }, `${escape(effect.spellName)} Ended Early`)}</h3><p>${format("SW25.CombatCard.EndedEarlyDetail", { name: escape(actor.name) }, `The regeneration effect on ${escape(actor.name)} was ended early.`)}</p></div>` });
 }
 
 async function requestCancel(button) {
   const actor = await fromUuid(button.dataset.actorUuid);
-  if (!actor) return ui.notifications.warn("The regeneration target could not be found.");
+  if (!actor) return ui.notifications.warn(localize("SW25.Notifications.RegenerationTargetNotFound", "The regeneration target could not be found."));
   const payload = { action:"end-regeneration", actorUuid:actor.uuid, effectId:button.dataset.effectId };
   if (actor.isOwner) return cancelRegeneration(actor, payload.effectId);
-  if (!game.users.activeGM) return ui.notifications.error("An active GM is required to end that effect.");
+  if (!game.users.activeGM) return ui.notifications.error(localize("SW25.Notifications.ActiveGMRequiredEndEffect", "An active GM is required to end that effect."));
   game.socket.emit(SOCKET, payload);
 }
 
 async function applyExhaustiveHealing(actor, amount, message) {
-  if (message?.getFlag(FLAG_SCOPE, "exhaustiveHealingApplied")) return ui.notifications.info("This healing has already been applied.");
+  if (message?.getFlag(FLAG_SCOPE, "exhaustiveHealingApplied")) return ui.notifications.info(localize("SW25.Notifications.HealingAlreadyApplied", "This healing has already been applied."));
   const current = Number(actor.system.hp?.value ?? 0);
   const maximum = Math.max(current, Number(actor.system.hp?.max ?? current));
   const next = Math.min(maximum, current + Math.max(0, Number(amount) || 0));
   await actor.update({ "system.hp.value":next });
   if (message) await message.setFlag(FLAG_SCOPE, "exhaustiveHealingApplied", true);
-  await ChatMessage.create({ content:`<div class="sw25-chat-card"><h3>Exhaustive Sucking Healing</h3><p><strong>${escape(actor.name)}</strong> recovers <strong>${next - current} HP</strong>. (${next}/${maximum})</p></div>` });
+  await ChatMessage.create({ content:`<div class="sw25-chat-card"><h3>${localize("SW25.CombatCard.ExhaustiveHealingTitle", "Exhaustive Sucking Healing")}</h3><p>${format("SW25.CombatCard.RecoversHP", { name: `<strong>${escape(actor.name)}</strong>`, amount: `<strong>${next - current} HP</strong>` }, `<strong>${escape(actor.name)}</strong> recovers <strong>${next - current} HP</strong>.`)} (${next}/${maximum})</p></div>` });
 }
 
 async function requestExhaustiveHealing(message, button) {
   const actor = await fromUuid(button.dataset.actorUuid);
-  if (!actor) return ui.notifications.warn("The caster could not be found.");
+  if (!actor) return ui.notifications.warn(localize("SW25.Notifications.CasterNotFound", "The caster could not be found."));
   const amount = Number(button.dataset.healing || 0);
   if (actor.isOwner) return applyExhaustiveHealing(actor, amount, message);
-  if (!game.users.activeGM) return ui.notifications.error("An active GM is required to heal that caster.");
+  if (!game.users.activeGM) return ui.notifications.error(localize("SW25.Notifications.ActiveGMRequiredHealCaster", "An active GM is required to heal that caster."));
   game.socket.emit(SOCKET, { action:"heal-exhaustive-sucking", actorUuid:actor.uuid, amount, messageId:message.id });
 }
 
@@ -163,7 +164,7 @@ export function initializeSpellEffects() {
       return requestCancel(event.currentTarget);
     });
     const healingButton = html.find("[data-sw25-chat-action='heal-exhaustive-sucking']");
-    if (message.getFlag(FLAG_SCOPE, "exhaustiveHealingApplied")) healingButton.prop("disabled", true).html('<i class="fas fa-check"></i> Healing Applied');
+    if (message.getFlag(FLAG_SCOPE, "exhaustiveHealingApplied")) healingButton.prop("disabled", true).html(`<i class="fas fa-check"></i> ${localize("SW25.CombatCard.HealingApplied", "Healing Applied")}`);
     healingButton.on("click", event => {
       event.preventDefault();
       return requestExhaustiveHealing(message, event.currentTarget);

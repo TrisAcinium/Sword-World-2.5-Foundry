@@ -3757,3 +3757,92 @@ form.sw25-official-sheet.sw25-theme-adventurer .overview-resistance-strip button
 form.sw25-official-sheet.sw25-theme-adventurer .official-tabs .peek-toggle:not(.active) {
   background-color: rgba(245, 240, 229, 0.72);
 }
+
+/* v0.16.1: Traditional Chinese font fallbacks and legible sizes for Monster, Item, Side-Turn & Chat Cards */
+.sw25-monster-sheet,
+.sw25-item-sheet,
+.sw25-side-turn-content,
+.sw25-chat-card,
+.sw25-weapon-roll,
+.sw25-import-form,
+.sw25-background-prompt,
+.sw25-correction-prompt {
+  font-family: Georgia, "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Times New Roman", serif;
+}
+
+.sw25-monster-sheet {
+  font-size: 13.5px;
+}
+
+.sw25-monster-sheet .monster-subtitle {
+  font-size: 13.5px;
+}
+
+.sw25-monster-sheet .monster-grid label,
+.sw25-monster-sheet .monster-panel > label {
+  font-size: 12.5px;
+  gap: 2px;
+}
+
+.sw25-monster-sheet .monster-combat-head {
+  font-size: 12px;
+}
+
+.sw25-monster-sheet .monster-combat-row,
+.sw25-monster-sheet .monster-ability input,
+.sw25-monster-sheet .monster-ability textarea,
+.sw25-monster-sheet .monster-loot input,
+.sw25-monster-sheet .monster-description {
+  font-size: 13.5px;
+}
+
+.sw25-monster-sheet .monster-panel h2 {
+  font-size: 15px;
+}
+
+.sw25-item-sheet {
+  font-size: 13.5px;
+}
+
+.sw25-item-sheet .item-type {
+  font-size: 13px;
+}
+
+.sw25-item-sheet .item-fields label {
+  font-size: 13px;
+}
+
+.sw25-item-sheet input,
+.sw25-item-sheet select,
+.sw25-item-sheet textarea,
+.sw25-item-sheet .description-field label {
+  font-size: 13.5px;
+}
+
+.sw25-side-turn-content {
+  font-size: 13.5px;
+}
+
+.sw25-side-turn-content header h2 {
+  font-size: 16px;
+}
+
+.sw25-side-turn-content button {
+  min-height: 32px;
+  font-size: 13.5px;
+}
+
+.sw25-chat-card,
+.sw25-weapon-roll {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.sw25-chat-card h3,
+.sw25-weapon-roll h3 {
+  font-size: 15px;
+}
+
+.sw25-background-heading {
+  font-size: 12.5px;
+}

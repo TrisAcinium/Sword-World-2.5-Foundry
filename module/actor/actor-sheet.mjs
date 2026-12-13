@@ -8,9 +8,7 @@ import { criticalFailureHTML, markCriticalFailure } from "../rules/critical-fail
 import { recoveryPowerTableHTML } from "../rules/recovery-items.mjs";
 import { characterHPMaximum } from "../rules/resources.mjs";
 import { featureDefenseModifier } from "../rules/feature-defense.mjs";
-
-const localize = (key, fallback = key) => game?.i18n?.localize?.(key) ?? fallback;
-const format = (key, data, fallback = key) => game?.i18n?.format?.(key, data) ?? fallback;
+import { format, localize } from "../i18n.mjs";
 
 export class SW25ActorSheet extends ActorSheet {
   static get defaultOptions() {
@@ -403,6 +401,9 @@ export class SW25ActorSheet extends ActorSheet {
       ...context.weapons.filter(item => item.system.inventoryPrimary !== false),
       ...context.armour
     ].filter(item => !item.system.consumable);
+    for (const item of context.inventoryItems) {
+      item.displayTypeLabel = localize(`SW25.ItemTypes.${item.type}`, item.type);
+    }
     const automaticFailures = Array.isArray(system.automaticFailures) ? system.automaticFailures : [];
     const legacyAutomaticFailureCount = automaticFailures.filter(Boolean).length;
     context.automaticFailureCount = automaticFailures.length
@@ -632,7 +633,12 @@ export class SW25ActorSheet extends ActorSheet {
       const nextHP = Math.min(hpMax, currentHP + hpRecovered);
       const nextMP = Math.min(mpMax, currentMP + mpRecovered);
       await this.actor.update({ "system.hp.value":nextHP, "system.mp.value":nextMP });
-      ui.notifications.info(`${this.actor.name} completes a ${hours}-hour rest and recovers ${Math.max(0, nextHP - currentHP)} HP and ${Math.max(0, nextMP - currentMP)} MP.`);
+      ui.notifications.info(format("SW25.Notifications.RestCompleted", {
+        name: this.actor.name,
+        hours,
+        hp: Math.max(0, nextHP - currentHP),
+        mp: Math.max(0, nextMP - currentMP)
+      }, `${this.actor.name} completes a ${hours}-hour rest and recovers ${Math.max(0, nextHP - currentHP)} HP and ${Math.max(0, nextMP - currentMP)} MP.`));
     });
 
     html.find("[data-action='roll-death-check']").on("click", event => {
@@ -729,7 +735,7 @@ export class SW25ActorSheet extends ActorSheet {
     html.find("[data-action='add-work-skill']").on("click", async event => {
       event.preventDefault();
       const skills = clonedWorkSkills();
-      skills.push({ id: foundry.utils.randomID(), name: "New Work Skill", level: 1, xp: 0, description: "", checks: [] });
+      skills.push({ id: foundry.utils.randomID(), name: localize("SW25.WorkSkills.NewSkill", "New Work Skill"), level: 1, xp: 0, description: "", checks: [] });
       await this.actor.update({ "system.workSkills": skills });
     });
     html.find("[data-action='delete-work-skill']").on("click", async event => {
@@ -760,7 +766,7 @@ export class SW25ActorSheet extends ActorSheet {
       const skill = skills[Number(event.currentTarget.dataset.skillIndex)];
       if (!skill) return;
       if (!Array.isArray(skill.checks)) skill.checks = [];
-      skill.checks.push({ id: foundry.utils.randomID(), name: "New Check", time: "Instant", ability: "intelligence", description: "" });
+      skill.checks.push({ id: foundry.utils.randomID(), name: localize("SW25.WorkSkills.NewCheck", "New Check"), time: localize("SW25.Skills.Times.Instant", "Instant"), ability: "intelligence", description: "" });
       await this.actor.update({ "system.workSkills": skills });
     });
     html.find("[data-action='delete-work-check']").on("click", async event => {
@@ -794,7 +800,7 @@ export class SW25ActorSheet extends ActorSheet {
       const modifier = Number(skill.level ?? 0) + Number(this._sheetCalculated?.bonuses?.[check.ability] ?? 0);
       const roll = await new Roll(`2d6 + ${modifier}`).evaluate();
       const criticalFailure = await markCriticalFailure(this.actor, roll);
-      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), flavor: `${skill.name}: ${check.name} (${check.time || "Instant"})${criticalFailure ? criticalFailureHTML() : ""}` });
+      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), flavor: `${format("SW25.WorkSkills.RollFlavor", { skill: skill.name, check: check.name, time: check.time || localize("SW25.Skills.Times.Instant", "Instant") }, `${skill.name}: ${check.name} (${check.time || "Instant"})`)}${criticalFailure ? criticalFailureHTML() : ""}` });
     });
 
     html.find("[data-action='edit-language']").on("change", async event => {
@@ -817,7 +823,7 @@ export class SW25ActorSheet extends ActorSheet {
       const raw = String(event.currentTarget.value || "").trim().replace(/,/g, "");
       if (!/^[+-]?\d+$/.test(raw)) {
         event.currentTarget.value = "";
-        return ui.notifications.warn("Enter a whole-number adjustment such as +100 or -100.");
+        return ui.notifications.warn(localize("SW25.Notifications.CurrencyWholeNumber", "Enter a whole-number adjustment such as +100 or -100."));
       }
       const current = Number(this.actor.system.currency?.[field] ?? 0);
       await this.actor.update({ [`system.currency.${field}`]: current + Number(raw) });
@@ -866,8 +872,8 @@ export class SW25ActorSheet extends ActorSheet {
       const item = this.actor.items.get(itemId);
       if (!item) return;
       const confirmed = await Dialog.confirm({
-        title: "Delete Armour",
-        content: `<p>Delete <strong>${foundry.utils.escapeHTML(item.name)}</strong>?</p>`
+        title: localize("SW25.Dialogs.DeleteArmour", "Delete Armour"),
+        content: `<p>${format("SW25.Dialogs.DeleteConfirm", { name: `<strong>${foundry.utils.escapeHTML(item.name)}</strong>` }, `Delete <strong>${foundry.utils.escapeHTML(item.name)}</strong>?`)}</p>`
       });
       if (confirmed) await item.delete();
     });
@@ -898,8 +904,8 @@ export class SW25ActorSheet extends ActorSheet {
       const escape = value => foundry.utils.escapeHTML(String(value ?? "")).replace(/\n/g, "<br>");
       const description = item.system.summary || item.system.description || item.system.notes || "";
       const featDetails = item.type === "feat"
-        ? `<p><strong>Prerequisite:</strong> ${escape(item.system.prerequisite || "—")} &nbsp; <strong>Use:</strong> ${escape(item.system.use || "—")}</p>`
-        : `<p><strong>Type:</strong> ${escape(item.type)} &nbsp; <strong>Quantity:</strong> ${Math.max(0, Number(item.system.quantity ?? 1))}</p>`;
+        ? `<p><strong>${localize("SW25.CombatCard.FeatPrerequisite", "Prerequisite")}:</strong> ${escape(item.system.prerequisite || "—")} &nbsp; <strong>${localize("SW25.CombatCard.FeatUse", "Use")}:</strong> ${escape(item.system.use || "—")}</p>`
+        : `<p><strong>${localize("SW25.CombatCard.ItemType", "Type")}:</strong> ${escape(localize(`SW25.ItemTypes.${item.type}`, item.type))} &nbsp; <strong>${localize("SW25.CombatCard.ItemQuantity", "Quantity")}:</strong> ${Math.max(0, Number(item.system.quantity ?? 1))}</p>`;
       const recoveryControls = recoveryPowerTableHTML(item, this.actor);
       await ChatMessage.create({
         speaker:ChatMessage.getSpeaker({ actor:this.actor }),
@@ -920,8 +926,8 @@ export class SW25ActorSheet extends ActorSheet {
       const item = this.actor.items.get(itemId);
       if (!item || item.type !== "class") return;
       const confirmed = await Dialog.confirm({
-        title:"Delete Class",
-        content:`<p>Delete <strong>${foundry.utils.escapeHTML(item.name)}</strong>?</p>`
+        title: localize("SW25.Dialogs.DeleteClass", "Delete Class"),
+        content: `<p>${format("SW25.Dialogs.DeleteConfirm", { name: `<strong>${foundry.utils.escapeHTML(item.name)}</strong>` }, `Delete <strong>${foundry.utils.escapeHTML(item.name)}</strong>?`)}</p>`
       });
       if (confirmed) await item.delete();
     });
@@ -936,23 +942,23 @@ export class SW25ActorSheet extends ActorSheet {
     html.find("[data-action='roll-skill']").on("click", async event => {
       event.preventDefault();
       const modifier = Number(event.currentTarget.dataset.mod ?? 0);
-      const skillName = event.currentTarget.closest(".skill-line")?.querySelector(".skill-name-roll")?.textContent?.trim() || "Skill";
+      const skillName = event.currentTarget.closest(".skill-line")?.querySelector(".skill-name-roll")?.textContent?.trim() || localize("SW25.ItemTypes.skill", "Skill");
       const roll = await new Roll(`2d6 + ${modifier}`).evaluate();
       const criticalFailure = await markCriticalFailure(this.actor, roll);
-      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), flavor: `${skillName} Check${criticalFailure ? criticalFailureHTML() : ""}` });
+      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), flavor: `${format("SW25.CombatCard.CheckFlavors.Skill", { skill: skillName }, `${skillName} Check`)}${criticalFailure ? criticalFailureHTML() : ""}` });
     });
 
     html.find("[data-action='roll-check']").on("click", async event => {
       event.preventDefault();
       const check = event.currentTarget.dataset.check;
       const labels = {
-        accuracy: "Accuracy Check",
-        evasion: "Evasion Check",
-        initiative: "Initiative Check",
-        magicPower: "Magic Power Check",
-        fortitude: "Fortitude Check",
-        willpower: "Willpower Check",
-        monsterKnowledge: "Monster Knowledge Check"
+        accuracy: localize("SW25.CombatCard.CheckFlavors.Accuracy", "Accuracy Check"),
+        evasion: localize("SW25.CombatCard.CheckFlavors.Evasion", "Evasion Check"),
+        initiative: localize("SW25.CombatCard.CheckFlavors.Initiative", "Initiative Check"),
+        magicPower: localize("SW25.CombatCard.CheckFlavors.MagicPower", "Magic Power Check"),
+        fortitude: localize("SW25.CombatCard.CheckFlavors.Fortitude", "Fortitude Check"),
+        willpower: localize("SW25.CombatCard.CheckFlavors.Willpower", "Willpower Check"),
+        monsterKnowledge: localize("SW25.CombatCard.CheckFlavors.MonsterKnowledge", "Monster Knowledge Check")
       };
       const dynamic = {
         monsterKnowledge: this._sheetCalculated?.monsterKnowledge, initiative: this._sheetCalculated?.initiative,
@@ -964,7 +970,7 @@ export class SW25ActorSheet extends ActorSheet {
       const criticalFailure = await markCriticalFailure(this.actor, roll);
       await roll.toMessage({
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-        flavor: `${labels[check] ?? "Check"}${criticalFailure ? criticalFailureHTML() : ""}`
+        flavor: `${labels[check] ?? localize("SW25.CombatCard.CheckFlavors.Generic", "Check")}${criticalFailure ? criticalFailureHTML() : ""}`
       });
       if (check === "magicPower") await rememberMagicPowerRoll(this.actor, roll, this.actor.system.combat?.magicClassId || "");
       if (check === "initiative") await recordPlayerInitiative(this.actor, roll.total);
@@ -973,11 +979,11 @@ export class SW25ActorSheet extends ActorSheet {
     html.find("[data-action='roll-class-magic-power']").on("click", async event => {
       event.preventDefault();
       const classItem = this.actor.items.get(event.currentTarget.dataset.classId);
-      if (!classItem) return ui.notifications.warn("The casting class could not be found.");
+      if (!classItem) return ui.notifications.warn(localize("SW25.Notifications.ClassNotFound", "The casting class could not be found."));
       const modifier = this._classLevel(classItem) + abilityBonus(this.actor.system, "intelligence");
       const roll = await new Roll(`2d6 + ${modifier}`).evaluate();
       const criticalFailure = await markCriticalFailure(this.actor, roll);
-      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), flavor: `${classItem.name} Magic Power${criticalFailure ? criticalFailureHTML() : ""}` });
+      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), flavor: `${format("SW25.CombatCard.CheckFlavors.ClassMagicPower", { name: classItem.name }, `${classItem.name} Magic Power`)}${criticalFailure ? criticalFailureHTML() : ""}` });
       await rememberMagicPowerRoll(this.actor, roll, classItem.id);
     });
 
@@ -991,12 +997,12 @@ export class SW25ActorSheet extends ActorSheet {
       const content = `
         <div class="sw25-chat-card" data-actor-id="${this.actor.id}" data-item-id="${weapon.id}">
           <h3>${foundry.utils.escapeHTML(weapon.name)}</h3>
-          <p><strong>Usage:</strong> ${foundry.utils.escapeHTML(weapon.system.usage || "—")}</p>
-          <p><strong>Accuracy:</strong> ${Number(weapon.system.accuracy ?? 0)} &nbsp; <strong>Power:</strong> ${Number(weapon.system.power ?? 0)} &nbsp; <strong>Critical:</strong> ${Number(weapon.system.critical ?? 10)}</p>
+          <p><strong>${localize("SW25.CombatCard.WeaponUsage", "Usage")}:</strong> ${foundry.utils.escapeHTML(weapon.system.usage || "—")}</p>
+          <p><strong>${localize("SW25.CombatCard.WeaponAccuracy", "Accuracy")}:</strong> ${Number(weapon.system.accuracy ?? 0)} &nbsp; <strong>${localize("SW25.CombatCard.WeaponPower", "Power")}:</strong> ${Number(weapon.system.power ?? 0)} &nbsp; <strong>${localize("SW25.CombatCard.WeaponCritical", "Critical")}:</strong> ${Number(weapon.system.critical ?? 10)}</p>
           ${gun
-            ? "<p><strong>Damage:</strong> Determined by the bullet spell.</p>"
-            : `<p><strong>Damage Formula:</strong> ${foundry.utils.escapeHTML(formula)}</p>
-               <button type="button" data-sw25-chat-action="roll-weapon-damage"><i class="fas fa-dice-d6"></i> Roll Damage</button>`}
+            ? `<p><strong>${localize("SW25.CombatCard.DamageCalculationLabel", "Damage")}:</strong> ${localize("SW25.CombatCard.BulletSpellDamageNote", "Determined by the bullet spell.")}</p>`
+            : `<p><strong>${localize("SW25.CombatCard.DamageFormulaLabel", "Damage Formula")}:</strong> ${foundry.utils.escapeHTML(formula)}</p>
+               <button type="button" data-sw25-chat-action="roll-weapon-damage"><i class="fas fa-dice-d6"></i> ${localize("SW25.CombatCard.RollDamage", "Roll Damage")}</button>`}
         </div>`;
       await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
@@ -1011,34 +1017,34 @@ export class SW25ActorSheet extends ActorSheet {
       const castingClass = this.actor.items.get(spell.system.classId) || [...this.actor.items].find(item =>
         item.type === "class" && item.name.toLowerCase() === String(spell.system.className || spell.system.school || "").toLowerCase()
       ) || this.actor.items.get(this.actor.system.combat?.magicClassId);
-      if (!castingClass) return ui.notifications.warn(`${spell.name} is not assigned to a casting class.`);
+      if (!castingClass) return ui.notifications.warn(format("SW25.Notifications.SpellNoClass", { spell: spell.name }, `${spell.name} is not assigned to a casting class.`));
 
       const doubleStomp = isDoubleStomp(spell);
       const doubleStompTargets = doubleStomp ? [...game.user.targets] : [];
       if (doubleStomp && (doubleStompTargets.length !== 2 || doubleStompTargets.some(token => !token.actor))) {
-        return ui.notifications.warn("Target exactly two characters before casting Double Stomp.");
+        return ui.notifications.warn(localize("SW25.Notifications.DoubleStompTargets", "Target exactly two characters before casting Double Stomp."));
       }
 
       const regenerationSpell = regenerationSpellData(spell);
       const selectedTargets = regenerationSpell ? [...game.user.targets] : [];
-      if (regenerationSpell && selectedTargets.length !== 1) return ui.notifications.warn(`Target exactly one character before casting ${spell.name}.`);
+      if (regenerationSpell && selectedTargets.length !== 1) return ui.notifications.warn(format("SW25.Notifications.TargetOneForSpell", { spell: spell.name }, `Target exactly one character before casting ${spell.name}.`));
       const regenerationTarget = selectedTargets[0]?.actor;
-      if (regenerationSpell && regenerationTarget?.type !== "character") return ui.notifications.warn(`${spell.name} requires a character target.`);
+      if (regenerationSpell && regenerationTarget?.type !== "character") return ui.notifications.warn(format("SW25.Notifications.SpellRequiresCharacter", { spell: spell.name }, `${spell.name} requires a character target.`));
       const targetInCombat = regenerationSpell && [...(game.combat?.combatants || [])].some(combatant => combatant.actor?.uuid === regenerationTarget.uuid || combatant.actor?.id === regenerationTarget.id);
-      if (regenerationSpell && !targetInCombat) return ui.notifications.warn(`The ${spell.name} target must be in the active combat encounter.`);
-      if (regenerationSpell && !regenerationTarget.isOwner && !game.users.activeGM) return ui.notifications.error("An active GM is required to affect that target.");
+      if (regenerationSpell && !targetInCombat) return ui.notifications.warn(format("SW25.Notifications.TargetNotInCombat", { spell: spell.name }, `The ${spell.name} target must be in the active combat encounter.`));
+      if (regenerationSpell && !regenerationTarget.isOwner && !game.users.activeGM) return ui.notifications.error(localize("SW25.Notifications.ActiveGMRequiredTarget", "An active GM is required to affect that target."));
 
       const hasSpecialDamage = specialDamageBands(spell).length > 0;
       const exhaustiveSucking = isExhaustiveSucking(spell);
       const needsPreviousMagicPower = hasSpecialDamage || exhaustiveSucking;
       const previousMagicPower = needsPreviousMagicPower ? this.actor.getFlag("sword-world-25", "lastMagicPowerRoll") : null;
       if (needsPreviousMagicPower && (!previousMagicPower || previousMagicPower.criticalFailure || (previousMagicPower.classId && String(previousMagicPower.classId) !== String(castingClass.id)))) {
-        return ui.notifications.warn(`Roll ${castingClass.name} Magic Power before casting ${spell.name}.`);
+        return ui.notifications.warn(format("SW25.Notifications.RollMagicPowerBeforeSpell", { className: castingClass.name, spell: spell.name }, `Roll ${castingClass.name} Magic Power before casting ${spell.name}.`));
       }
 
       const cost = Math.max(0, Number(spell.system.mpCost ?? 0));
       const currentMP = Number(this.actor.system.mp?.value ?? 0);
-      if (currentMP < cost) return ui.notifications.warn(`${this.actor.name} does not have enough MP to cast ${spell.name}.`);
+      if (currentMP < cost) return ui.notifications.warn(format("SW25.Notifications.NotEnoughMP", { actor: this.actor.name, spell: spell.name }, `${this.actor.name} does not have enough MP to cast ${spell.name}.`));
       if (this.isEditable) {
         await this.actor.update({ "system.mp.value": currentMP - cost });
         await trackNaturalPowerSpending(this.actor, cost, spell);
@@ -1048,12 +1054,12 @@ export class SW25ActorSheet extends ActorSheet {
       const magicPower = this._classLevel(castingClass) + abilityBonus(this.actor.system, "intelligence");
       const naturalPower = isNaturalPower(spell);
       const powerResult = spell.system.hasPowerTable && !naturalPower
-        ? `<button type="button" data-sw25-chat-action="roll-spell-damage" data-actor-id="${this.actor.id}" data-item-id="${spell.id}" data-class-id="${castingClass.id}"><i class="fas fa-dice-d6"></i> Roll Damage</button>`
+        ? `<button type="button" data-sw25-chat-action="roll-spell-damage" data-actor-id="${this.actor.id}" data-item-id="${spell.id}" data-class-id="${castingClass.id}"><i class="fas fa-dice-d6"></i> ${localize("SW25.CombatCard.RollDamage", "Roll Damage")}</button>`
         : "";
 
       await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-        content: `<div class="sw25-chat-card spell-card"><h3>${escape(spell.name)}</h3><p><strong>${escape(castingClass.name)} Magic Power:</strong> ${magicPower} &nbsp; <strong>MP:</strong> ${cost}</p>${spell.system.metadata ? `<p>${escape(spell.system.metadata)}</p>` : ""}${spell.system.description ? `<p>${escape(spell.system.description)}</p>` : ""}${powerResult}<p><em>${escape(this.actor.name)} spends ${cost} MP.</em></p></div>`
+        content: `<div class="sw25-chat-card spell-card"><h3>${escape(spell.name)}</h3><p><strong>${format("SW25.CombatCard.MagicPowerLabel", { name: escape(castingClass.name) }, `${escape(castingClass.name)} Magic Power`)}:</strong> ${magicPower} &nbsp; <strong>${localize("SW25.CombatCard.MPShort", "MP")}:</strong> ${cost}</p>${spell.system.metadata ? `<p>${escape(spell.system.metadata)}</p>` : ""}${spell.system.description ? `<p>${escape(spell.system.description)}</p>` : ""}${powerResult}<p><em>${format("SW25.CombatCard.SpendsMP", { name: escape(this.actor.name), cost }, `${escape(this.actor.name)} spends ${cost} MP.`)}</em></p></div>`
       });
       if (hasSpecialDamage && !doubleStomp) await rollSpecialSpellDamage({ actor:this.actor, spell, castingClass });
       if (doubleStomp) await rollDoubleStompDamage({ actor:this.actor, spell, castingClass, targets:doubleStompTargets });
@@ -1071,7 +1077,7 @@ export class SW25ActorSheet extends ActorSheet {
       const cost = Math.max(0, Number(spell.system.mpCost ?? 0));
       const currentMP = Number(this.actor.system.mp?.value ?? 0);
       if (currentMP < cost) {
-        ui.notifications.warn(`${this.actor.name} does not have enough MP to cast ${spell.name}.`);
+        ui.notifications.warn(format("SW25.Notifications.NotEnoughMP", { actor: this.actor.name, spell: spell.name }, `${this.actor.name} does not have enough MP to cast ${spell.name}.`));
         return;
       }
 
@@ -1086,9 +1092,9 @@ export class SW25ActorSheet extends ActorSheet {
         content: `
           <div class="sw25-chat-card spell-card">
             <h3>${foundry.utils.escapeHTML(spell.name)}</h3>
-            <p><strong>School:</strong> ${foundry.utils.escapeHTML(spell.system.school || "—")} &nbsp; <strong>Level:</strong> ${Number(spell.system.level ?? 0)} &nbsp; <strong>MP:</strong> ${cost}</p>
+            <p><strong>${localize("SW25.CombatCard.SchoolLabel", "School")}:</strong> ${foundry.utils.escapeHTML(spell.system.school || "—")} &nbsp; <strong>${localize("SW25.CombatCard.LevelShort", "Level")}:</strong> ${Number(spell.system.level ?? 0)} &nbsp; <strong>${localize("SW25.CombatCard.MPShort", "MP")}:</strong> ${cost}</p>
             ${description ? `<p>${description}</p>` : ""}
-            <p><em>${this.actor.name} spends ${cost} MP.</em></p>
+            <p><em>${format("SW25.CombatCard.SpendsMP", { name: foundry.utils.escapeHTML(this.actor.name), cost }, `${this.actor.name} spends ${cost} MP.`)}</em></p>
           </div>`
       });
     });
@@ -1108,10 +1114,16 @@ export class SW25ActorSheet extends ActorSheet {
       const type = event.currentTarget.dataset.type;
       const source = event.currentTarget.dataset.source;
       const labels = {
-        class: "Class", feat: "Feat", ability: "Ability", weapon: "Weapon",
-        armour: "Armour", skill: "Skill", spell: "Spell", equipment: "Equipment"
+        class: localize("SW25.ItemTypes.class", "Class"),
+        feat: localize("SW25.ItemTypes.feat", "Feat"),
+        ability: localize("SW25.ItemTypes.ability", "Ability"),
+        weapon: localize("SW25.ItemTypes.weapon", "Weapon"),
+        armour: localize("SW25.ItemTypes.armour", "Armour"),
+        skill: localize("SW25.ItemTypes.skill", "Skill"),
+        spell: localize("SW25.ItemTypes.spell", "Spell"),
+        equipment: localize("SW25.ItemTypes.equipment", "Equipment")
       };
-      const data = { name: `New ${labels[type] ?? "Item"}`, type };
+      const data = { name: format("SW25.Dialogs.NewNamedItem", { label: labels[type] ?? localize("SW25.Dialogs.NewItem", "Item") }, `New ${labels[type] ?? "Item"}`), type };
       if (type === "ability" && source) data.system = { source };
       const [item] = await this.actor.createEmbeddedDocuments("Item", [data]);
       item?.sheet.render(true);
@@ -1124,33 +1136,33 @@ export class SW25ActorSheet extends ActorSheet {
       const item = this.actor.items.get(itemId);
       if (!item) return;
       const confirmed = await Dialog.confirm({
-        title: `Delete ${item.name}?`,
-        content: `<p>Delete <strong>${item.name}</strong> from this character?</p>`
+        title: format("SW25.Dialogs.DeleteItemTitle", { name: item.name }, `Delete ${item.name}?`),
+        content: `<p>${format("SW25.Dialogs.DeleteItemFromChar", { name: `<strong>${foundry.utils.escapeHTML(item.name)}</strong>` }, `Delete <strong>${item.name}</strong> from this character?`)}</p>`
       });
       if (confirmed) await item.delete();
     });
   }
 
   async _openAddClassDialog() {
-    const content = `<form><div class="form-group"><label>Name</label><input name="name"></div><div class="form-group"><label>Cost Type</label><select name="category"><option>A</option><option>B</option></select></div><div class="form-group"><label>Class Type</label><select name="classType"><option>Warrior</option><option>Wizard</option><option>Other</option></select></div><div class="form-group"><label>Level</label><input type="number" name="level" value="1" min="0"></div><hr><div class="form-group"><label>Import URL</label><input name="url" placeholder="http://sw25.wikidot.com/class:artificer"></div></form>`;
-    new Dialog({title:"Add Class",content,buttons:{manual:{label:"Add Manually",callback:async h=>{await this.actor.createEmbeddedDocuments("Item",[{name:String(h.find('[name=name]').val()||'New Class'),type:'class',system:{category:h.find('[name=category]').val(),classType:h.find('[name=classType]').val(),level:Number(h.find('[name=level]').val()||1)}}]);}},import:{label:"Import Link",callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url) await game.sw25.importer.importUrl(url,this.actor);}}}}).render(true);
+    const content = `<form><div class="form-group"><label>${localize("SW25.Common.Name", "Name")}</label><input name="name"></div><div class="form-group"><label>${localize("SW25.Dialogs.CostType", "Cost Type")}</label><select name="category"><option>A</option><option>B</option></select></div><div class="form-group"><label>${localize("SW25.Dialogs.ClassType", "Class Type")}</label><select name="classType"><option value="Warrior">${localize("SW25.Class.Types.Warrior", "Warrior")}</option><option value="Wizard">${localize("SW25.Class.Types.Wizard", "Wizard")}</option><option value="Other">${localize("SW25.Class.Types.Other", "Other")}</option></select></div><div class="form-group"><label>${localize("SW25.Common.Level", "Level")}</label><input type="number" name="level" value="1" min="0"></div><hr><div class="form-group"><label>${localize("SW25.Common.ImportURL", "Import URL")}</label><input name="url" placeholder="http://sw25.wikidot.com/class:artificer"></div></form>`;
+    new Dialog({title:localize("SW25.Dialogs.AddClass", "Add Class"),content,buttons:{manual:{label:localize("SW25.Common.AddManually", "Add Manually"),callback:async h=>{await this.actor.createEmbeddedDocuments("Item",[{name:String(h.find('[name=name]').val()||localize("SW25.Dialogs.NewClass", "New Class")),type:'class',system:{category:h.find('[name=category]').val(),classType:h.find('[name=classType]').val(),level:Number(h.find('[name=level]').val()||1)}}]);}},import:{label:localize("SW25.Common.ImportLink", "Import Link"),callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url) await game.sw25.importer.importUrl(url,this.actor);}}}}).render(true);
   }
 
   async _openAddInventoryDialog() {
-    const content=`<form><div class="form-group"><label>Name</label><input name="name"></div><div class="form-group"><label>Type</label><select name="type"><option value="weapon">Weapon</option><option value="armour">Armour</option><option value="equipment" selected>Equipment</option></select></div><div class="form-group"><label>Quantity</label><input type="number" name="quantity" value="1" min="1"></div><label><input type="checkbox" name="consumable"> Consumable</label><hr><div class="form-group"><label>Import URL</label><input name="url" placeholder="http://sw25.wikidot.com/items:adventure-tools"></div></form>`;
-    new Dialog({title:"Add Inventory Item",content,buttons:{manual:{label:"Add Manually",callback:async h=>{const type=h.find('[name=type]').val(); await this.actor.createEmbeddedDocuments("Item",[{name:String(h.find('[name=name]').val()||'New Item'),type,system:{quantity:Number(h.find('[name=quantity]').val()||1),consumable:h.find('[name=consumable]').is(':checked')}}]);}},import:{label:"Import Link",callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url){try{await game.sw25.importer.importUrl(url,this.actor);}catch(e){ui.notifications.warn('Item-page importing will be fleshed out next; add this item manually for now.');}}}}}}).render(true);
+    const content=`<form><div class="form-group"><label>${localize("SW25.Common.Name", "Name")}</label><input name="name"></div><div class="form-group"><label>${localize("SW25.Common.Type", "Type")}</label><select name="type"><option value="weapon">${localize("SW25.ItemTypes.weapon", "Weapon")}</option><option value="armour">${localize("SW25.ItemTypes.armour", "Armour")}</option><option value="equipment" selected>${localize("SW25.ItemTypes.equipment", "Equipment")}</option></select></div><div class="form-group"><label>${localize("SW25.Common.Quantity", "Quantity")}</label><input type="number" name="quantity" value="1" min="1"></div><label><input type="checkbox" name="consumable"> ${localize("SW25.ItemSheet.Consumable", "Consumable")}</label><hr><div class="form-group"><label>${localize("SW25.Common.ImportURL", "Import URL")}</label><input name="url" placeholder="http://sw25.wikidot.com/items:adventure-tools"></div></form>`;
+    new Dialog({title:localize("SW25.Dialogs.AddInventory", "Add Inventory Item"),content,buttons:{manual:{label:localize("SW25.Common.AddManually", "Add Manually"),callback:async h=>{const type=h.find('[name=type]').val(); await this.actor.createEmbeddedDocuments("Item",[{name:String(h.find('[name=name]').val()||localize("SW25.Dialogs.NewItem", "New Item")),type,system:{quantity:Number(h.find('[name=quantity]').val()||1),consumable:h.find('[name=consumable]').is(':checked')}}]);}},import:{label:localize("SW25.Common.ImportLink", "Import Link"),callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url){try{await game.sw25.importer.importUrl(url,this.actor);}catch(e){ui.notifications.warn(localize("SW25.Notifications.ImportItemUnsupported", "Item-page importing will be fleshed out next; add this item manually for now."));}}}}}}).render(true);
   }
 
   async _openAddLanguageDialog() {
     const languages = ["Trade Common","Dwarven","Elvish","Grassrunner","Regional Dialect","Magitech","Dragonic","Lykant","Sylvan","Ancient Celestial","Daemonic","Barbaric","Miakisian","Arcana","Shadow","Soleilian","Giantish","Drakish","Youma","Centaurian","Vulcan","Androscorpion","Lycanthrope","Lizardman"];
     const options = languages.map(name => `<option value="${name}">${name}</option>`).join("");
-    const content=`<form><div class="form-group"><label>Language</label><select name="name">${options}</select></div><label><input type="checkbox" name="talk" checked> Talk</label><label><input type="checkbox" name="read" checked> Read</label></form>`;
-    new Dialog({title:"Add Language",content,buttons:{add:{label:"Add",callback:async h=>{const list=Array.isArray(this.actor.system.languages)?foundry.utils.deepClone(this.actor.system.languages):[]; const name=String(h.find('[name=name]').val()||'Trade Common'); const speakOnly=["Sylvan","Daemonic","Youma"].includes(name); const readOnly=name==="Ancient Celestial"; list.push({name,talk:readOnly?false:h.find('[name=talk]').is(':checked'),read:speakOnly?false:h.find('[name=read]').is(':checked')}); await this.actor.update({'system.languages':list,'system.languagesInitialized':true});}}}}).render(true);
+    const content=`<form><div class="form-group"><label>${localize("SW25.Dialogs.Language", "Language")}</label><select name="name">${options}</select></div><label><input type="checkbox" name="talk" checked> ${localize("SW25.Languages.Talk", "Talk")}</label><label><input type="checkbox" name="read" checked> ${localize("SW25.Languages.Read", "Read")}</label></form>`;
+    new Dialog({title:localize("SW25.Dialogs.AddLanguage", "Add Language"),content,buttons:{add:{label:localize("SW25.Common.Add", "Add"),callback:async h=>{const list=Array.isArray(this.actor.system.languages)?foundry.utils.deepClone(this.actor.system.languages):[]; const name=String(h.find('[name=name]').val()||'Trade Common'); const speakOnly=["Sylvan","Daemonic","Youma"].includes(name); const readOnly=name==="Ancient Celestial"; list.push({name,talk:readOnly?false:h.find('[name=talk]').is(':checked'),read:speakOnly?false:h.find('[name=read]').is(':checked')}); await this.actor.update({'system.languages':list,'system.languagesInitialized':true});}}}}).render(true);
   }
 
   async _openSimpleItemDialog(type,label,example) {
-    const content=`<form><div class="form-group"><label>${label} Name</label><input name="name"></div><div class="form-group"><label>Import URL</label><input name="url" placeholder="${example}"></div></form>`;
-    new Dialog({title:`Add ${label}`,content,buttons:{manual:{label:"Add Manually",callback:async h=>this.actor.createEmbeddedDocuments('Item',[{name:String(h.find('[name=name]').val()||`New ${label}`),type}])},import:{label:"Import Link",callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url){try{await game.sw25.importer.importUrl(url,this.actor);}catch(e){ui.notifications.warn(`${label} importing will be fleshed out later; add it manually for now.`);}}}}}}).render(true);
+    const content=`<form><div class="form-group"><label>${format("SW25.Dialogs.LabelName", { label }, `${label} Name`)}</label><input name="name"></div><div class="form-group"><label>${localize("SW25.Common.ImportURL", "Import URL")}</label><input name="url" placeholder="${example}"></div></form>`;
+    new Dialog({title:format("SW25.Dialogs.AddSimpleItem", { label }, `Add ${label}`),content,buttons:{manual:{label:localize("SW25.Common.AddManually", "Add Manually"),callback:async h=>this.actor.createEmbeddedDocuments('Item',[{name:String(h.find('[name=name]').val()||format("SW25.Dialogs.NewNamedItem", { label }, `New ${label}`)),type}])},import:{label:localize("SW25.Common.ImportLink", "Import Link"),callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url){try{await game.sw25.importer.importUrl(url,this.actor);}catch(e){ui.notifications.warn(format("SW25.Notifications.ImportNamedItemUnsupported", { label }, `${label} importing will be fleshed out later; add it manually for now.`));}}}}}}).render(true);
   }
 
 
@@ -1164,16 +1176,15 @@ export class SW25ActorSheet extends ActorSheet {
     if (!weapon || weapon.type !== "weapon") return;
 
     const confirmed = await Dialog.confirm({
-      title: `Delete ${weapon.name}?`,
+      title: format("SW25.Dialogs.DeleteWeaponTitle", { name: weapon.name }, `Delete ${weapon.name}?`),
       content:
-        `<p>Delete <strong>${foundry.utils.escapeHTML(weapon.name)}</strong> ` +
-        `from ${foundry.utils.escapeHTML(this.actor.name)}?</p>` +
-        `<p>This removes only this character's copy of the weapon.</p>`
+        `<p>${format("SW25.Dialogs.DeleteWeaponFromActor", { name: `<strong>${foundry.utils.escapeHTML(weapon.name)}</strong>`, actor: foundry.utils.escapeHTML(this.actor.name) }, `Delete <strong>${foundry.utils.escapeHTML(weapon.name)}</strong> from ${foundry.utils.escapeHTML(this.actor.name)}?`)}</p>` +
+        `<p>${localize("SW25.Dialogs.DeleteWeaponCopyNote", "This removes only this character's copy of the weapon.")}</p>`
     });
 
     if (confirmed) {
       await weapon.delete();
-      ui.notifications.info(`${weapon.name} was deleted.`);
+      ui.notifications.info(format("SW25.Notifications.DeleteWeaponSuccess", { name: weapon.name }, `${weapon.name} was deleted.`));
     }
   }
 
@@ -1202,17 +1213,17 @@ export class SW25ActorSheet extends ActorSheet {
   }
 
   async _openManualClassFeatureDialog(options = {}) {
-    const label = options.featureLabel || "Class Feature";
+    const label = options.featureLabel || localize("SW25.CombatCard.ClassFeatureDefault", "Class Feature");
     const isSpell = options.featureType === "spell";
-    const content = `<form><div class="form-group"><label>Name</label><input name="name" autofocus></div><div class="form-group"><label>Requirement</label><input name="requirement"></div><div class="form-group"><label>Cost</label><input name="cost" placeholder="${isSpell ? "MP 0" : "None"}"></div>${isSpell ? '<div class="form-group"><label>MP Cost</label><input type="number" name="mpCost" value="0" min="0"></div>' : ""}<div class="form-group"><label>Imported Details / Statistics</label><textarea name="metadata"></textarea></div><div class="form-group"><label>Effect</label><textarea name="description"></textarea></div></form>`;
+    const content = `<form><div class="form-group"><label>${localize("SW25.Common.Name", "Name")}</label><input name="name" autofocus></div><div class="form-group"><label>${localize("SW25.ClassTab.Requirement", "Requirement")}</label><input name="requirement"></div><div class="form-group"><label>${localize("SW25.ClassTab.Cost", "Cost")}</label><input name="cost" placeholder="${isSpell ? "MP 0" : localize("SW25.Common.None", "None")}"></div>${isSpell ? `<div class="form-group"><label>${localize("SW25.ItemSheet.MPCost", "MP Cost")}</label><input type="number" name="mpCost" value="0" min="0"></div>` : ""}<div class="form-group"><label>${localize("SW25.Dialogs.ImportedDetailsStats", "Imported Details / Statistics")}</label><textarea name="metadata"></textarea></div><div class="form-group"><label>${localize("SW25.Dialogs.Effect", "Effect")}</label><textarea name="description"></textarea></div></form>`;
     return new Promise(resolve => new Dialog({
-      title: `Add ${label}`,
+      title: format("SW25.Dialogs.AddClassFeature", { label }, `Add ${label}`),
       content,
       buttons: {
         add: {
-          label: `Add ${label}`,
+          label: format("SW25.Dialogs.AddClassFeature", { label }, `Add ${label}`),
           callback: async html => {
-            const name = String(html.find('[name="name"]').val() || `New ${label}`).trim();
+            const name = String(html.find('[name="name"]').val() || format("SW25.CombatCard.ClassFeatureNew", { label }, `New ${label}`)).trim();
             const cost = String(html.find('[name="cost"]').val() || "").trim();
             const system = {
               source: "class", classId: options.classId || "", className: options.className || "",
@@ -1225,7 +1236,7 @@ export class SW25ActorSheet extends ActorSheet {
             resolve(item);
           }
         },
-        cancel: { label: "Cancel", callback: () => resolve(null) }
+        cancel: { label: localize("SW25.Common.Cancel", "Cancel"), callback: () => resolve(null) }
       }, default: "add", close: () => resolve(null)
     }).render(true));
   }
@@ -1264,59 +1275,78 @@ export class SW25ActorSheet extends ActorSheet {
 
     if (featureType === "aspect") {
       const qiType = String(resources.qiType || "").toLowerCase();
+      const qiLabels = {
+        heavenly: localize("SW25.ClassTab.HeavenlyQi", "Heavenly Qi"),
+        earthly: localize("SW25.ClassTab.EarthlyQi", "Earthly Qi"),
+        spirit: localize("SW25.ClassTab.SpiritQi", "Spirit Qi")
+      };
+      const qiLabel = qiLabels[qiType] || qiType;
       const min = Number(resources.qiMin ?? 0);
       const max = Number(resources.qiMax ?? min);
       if (qiType && max > 0) {
         let amount = min;
         if (max > min) {
           amount = await new Promise(resolve => new Dialog({
-            title: `${item.name}: Qi Cost`,
-            content: `<form><div class="form-group"><label>${qiType[0].toUpperCase() + qiType.slice(1)} Qi (${min}-${max})</label><input type="number" name="amount" value="${min}" min="${min}" max="${max}"></div></form>`,
+            title: format("SW25.Dialogs.QiCostTitle", { name: item.name }, `${item.name}: Qi Cost`),
+            content: `<form><div class="form-group"><label>${format("SW25.Dialogs.QiRangeLabel", { qi: qiLabel, min, max }, `${qiLabel} (${min}-${max})`)}</label><input type="number" name="amount" value="${min}" min="${min}" max="${max}"></div></form>`,
             buttons: {
-              use: { label: "Use Aspect", callback: html => resolve(Math.min(max, Math.max(min, Number(html.find('[name="amount"]').val()) || min))) },
-              cancel: { label: "Cancel", callback: () => resolve(null) }
+              use: { label: localize("SW25.Dialogs.UseAspect", "Use Aspect"), callback: html => resolve(Math.min(max, Math.max(min, Number(html.find('[name="amount"]').val()) || min))) },
+              cancel: { label: localize("SW25.Common.Cancel", "Cancel"), callback: () => resolve(null) }
             },
             default: "use", close: () => resolve(null)
           }).render(true));
           if (amount === null) return;
         }
         const current = Number(this.actor.system.classResources?.geomancer?.[qiType] ?? 0);
-        if (current < amount) return ui.notifications.warn(`Not enough ${qiType} Qi to use ${item.name}.`);
+        if (current < amount) return ui.notifications.warn(format("SW25.Notifications.NotEnoughQi", { qi: qiLabel, name: item.name }, `Not enough ${qiType} Qi to use ${item.name}.`));
         updates[`system.classResources.geomancer.${qiType}`] = current - amount;
-        notices.push(`${amount} ${qiType[0].toUpperCase() + qiType.slice(1)} Qi spent`);
+        notices.push(format("SW25.CombatCard.FeatureNotices.QiSpent", { amount, qi: qiLabel }, `${amount} ${qiLabel} spent`));
       }
     }
 
     if (featureType === "evocation") {
       const count = Math.max(1, Number(resources.cardCount ?? 1));
       const suggested = String(resources.suggestedCardColor || "green");
+      const colorLabels = {
+        red: localize("SW25.ClassTab.Colors.Red", "Red"),
+        green: localize("SW25.ClassTab.Colors.Green", "Green"),
+        blue: localize("SW25.ClassTab.Colors.Blue", "Blue"),
+        white: localize("SW25.ClassTab.Colors.White", "White"),
+        gold: localize("SW25.ClassTab.Colors.Gold", "Gold")
+      };
       const selection = await new Promise(resolve => new Dialog({
-        title: `${item.name}: Material Card`,
-        content: `<form><div class="form-group"><label>Colour</label><select name="colour">${["red","green","blue","white","gold"].map(color => `<option value="${color}" ${color === suggested ? "selected" : ""}>${color[0].toUpperCase() + color.slice(1)}</option>`).join("")}</select></div><div class="form-group"><label>Rank</label><select name="rank"><option value="b">B-Rank</option><option value="a">A-Rank</option><option value="s">S-Rank</option><option value="ss">SS-Rank</option></select></div><p>${count} card${count === 1 ? "" : "s"} will be spent.</p></form>`,
+        title: format("SW25.Dialogs.MaterialCardTitle", { name: item.name }, `${item.name}: Material Card`),
+        content: `<form><div class="form-group"><label>${localize("SW25.ClassTab.Colour", "Colour")}</label><select name="colour">${["red","green","blue","white","gold"].map(color => `<option value="${color}" ${color === suggested ? "selected" : ""}>${colorLabels[color] ?? color}</option>`).join("")}</select></div><div class="form-group"><label>${localize("SW25.Dialogs.RankLabel", "Rank")}</label><select name="rank">${["b","a","s","ss"].map(rank => `<option value="${rank}">${format("SW25.Dialogs.RankOption", { rank: rank.toUpperCase() }, `${rank.toUpperCase()}-Rank`)}</option>`).join("")}</select></div><p>${format(count === 1 ? "SW25.Dialogs.CardWillBeSpent" : "SW25.Dialogs.CardsWillBeSpent", { count }, `${count} card${count === 1 ? "" : "s"} will be spent.`)}</p></form>`,
         buttons: {
-          use: { label: "Use Evocation", callback: html => resolve({ colour: String(html.find('[name="colour"]').val()), rank: String(html.find('[name="rank"]').val()) }) },
-          cancel: { label: "Cancel", callback: () => resolve(null) }
+          use: { label: localize("SW25.Dialogs.UseEvocation", "Use Evocation"), callback: html => resolve({ colour: String(html.find('[name="colour"]').val()), rank: String(html.find('[name="rank"]').val()) }) },
+          cancel: { label: localize("SW25.Common.Cancel", "Cancel"), callback: () => resolve(null) }
         }, default: "use", close: () => resolve(null)
       }).render(true));
       if (!selection) return;
       const current = Number(this.actor.system.classResources?.alchemist?.cards?.[selection.colour]?.[selection.rank] ?? 0);
-      if (current < count) return ui.notifications.warn(`Not enough ${selection.colour} ${selection.rank.toUpperCase()}-Rank cards.`);
+      const colorLabel = colorLabels[selection.colour] ?? selection.colour;
+      const rankUpper = selection.rank.toUpperCase();
+      if (current < count) return ui.notifications.warn(format("SW25.Notifications.NotEnoughCards", { color: colorLabel, rank: rankUpper }, `Not enough ${selection.colour} ${rankUpper}-Rank cards.`));
       updates[`system.classResources.alchemist.cards.${selection.colour}.${selection.rank}`] = current - count;
-      notices.push(`${count} ${selection.colour[0].toUpperCase() + selection.colour.slice(1)} ${selection.rank.toUpperCase()}-Rank card${count === 1 ? "" : "s"} spent`);
+      notices.push(format(count === 1 ? "SW25.CombatCard.FeatureNotices.CardSpent" : "SW25.CombatCard.FeatureNotices.CardsSpent", { count, color: colorLabel, rank: rankUpper }, `${count} ${colorLabel} ${rankUpper}-Rank card${count === 1 ? "" : "s"} spent`));
     }
 
     if (featureType === "spellsong" || featureType === "finale") {
       const source = featureType === "spellsong" ? resources.baseRhythm : resources.rhythmCost;
       const rhythm = this.actor.system.classResources?.bard ?? {};
-      const labels = { uplifting: "Uplifting", calming: "Calming", enchanting: "Enchanting" };
+      const labels = {
+        uplifting: localize("SW25.ClassTab.Uplifting", "Uplifting"),
+        calming: localize("SW25.ClassTab.Calming", "Calming"),
+        enchanting: localize("SW25.ClassTab.Enchanting", "Enchanting")
+      };
       const symbols = { uplifting: "⮭", calming: "⮯", enchanting: "♡" };
       for (const key of Object.keys(labels)) {
         const amount = Number(source?.[key] ?? 0);
         if (!amount) continue;
         const current = Number(rhythm[key] ?? 0);
-        if (featureType === "finale" && current < amount) return ui.notifications.warn(`Not enough ${labels[key]} Rhythm for ${item.name}.`);
+        if (featureType === "finale" && current < amount) return ui.notifications.warn(format("SW25.Notifications.NotEnoughRhythm", { rhythm: labels[key], name: item.name }, `Not enough ${labels[key]} Rhythm for ${item.name}.`));
         updates[`system.classResources.bard.${key}`] = featureType === "spellsong" ? current + amount : current - amount;
-        notices.push(`${symbols[key]}${amount} ${featureType === "spellsong" ? "gained" : "spent"}`);
+        notices.push(format(featureType === "spellsong" ? "SW25.CombatCard.FeatureNotices.RhythmGained" : "SW25.CombatCard.FeatureNotices.RhythmSpent", { symbol: symbols[key], amount }, `${symbols[key]}${amount} ${featureType === "spellsong" ? "gained" : "spent"}`));
       }
     }
 
@@ -1327,31 +1357,31 @@ export class SW25ActorSheet extends ActorSheet {
       const hpCost = hpRoll ? Number(hpRoll.total ?? 0) : Number(costText) || 0;
       const currentHP = Number(this.actor.system.hp?.value ?? 0);
       updates["system.hp.value"] = currentHP - hpCost;
-      notices.push(`${hpCost} HP spent${hpRoll ? ` (${costText})` : ""}`);
+      notices.push(`${format("SW25.CombatCard.FeatureNotices.HPSpent", { amount: hpCost }, `${hpCost} HP spent`)}${hpRoll ? ` (${costText})` : ""}`);
     }
 
     if (featureType === "technique") {
       const currentMP = Number(this.actor.system.mp?.value ?? 0);
-      if (currentMP < 3) return ui.notifications.warn(`Not enough MP to use ${item.name}.`);
+      if (currentMP < 3) return ui.notifications.warn(format("SW25.Notifications.NotEnoughMPForFeature", { name: item.name }, `Not enough MP to use ${item.name}.`));
       updates["system.mp.value"] = currentMP - 3;
-      notices.push("3 MP spent");
+      notices.push(format("SW25.CombatCard.FeatureNotices.MPSpent", { amount: 3 }, "3 MP spent"));
     }
 
     if (featureType === "stratagem" || featureType === "maneuver") {
       const current = Number(this.actor.system.classResources?.tactician?.edge ?? 0);
       const gain = featureType === "stratagem" ? Number(resources.edgeAccumulation ?? 0) : 0;
       const cost = featureType === "maneuver" ? Number(resources.edgeCost ?? 0) : 0;
-      if (current < cost) return ui.notifications.warn(`Not enough Edge to use ${item.name}.`);
+      if (current < cost) return ui.notifications.warn(format("SW25.Notifications.NotEnoughEdge", { name: item.name }, `Not enough Edge to use ${item.name}.`));
       updates["system.classResources.tactician.edge"] = current - cost + gain;
-      if (gain) notices.push(`${gain} Edge gained`);
-      if (cost) notices.push(`${cost} Edge spent`);
+      if (gain) notices.push(format("SW25.CombatCard.FeatureNotices.EdgeGained", { amount: gain }, `${gain} Edge gained`));
+      if (cost) notices.push(format("SW25.CombatCard.FeatureNotices.EdgeSpent", { amount: cost }, `${cost} Edge spent`));
     }
 
     if (Object.keys(updates).length) await this.actor.update(updates);
     const escape = value => foundry.utils.escapeHTML(String(value || "")).replace(/\n/g, "<br>");
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      content: `<div class="sw25-chat-card class-feature-card"><h3>${escape(item.name)}</h3>${item.system.metadata ? `<p>${escape(item.system.metadata)}</p>` : ""}${item.system.description ? `<p>${escape(item.system.description)}</p>` : ""}${notices.length ? `<p><em>${escape(notices.join("; "))}.</em></p>` : ""}</div>`
+      content: `<div class="sw25-chat-card class-feature-card"><h3>${escape(item.name)}</h3>${item.system.metadata ? `<p>${escape(item.system.metadata)}</p>` : ""}${item.system.description ? `<p>${escape(item.system.description)}</p>` : ""}${notices.length ? `<p><em>${escape(notices.join("; "))}</em></p>` : ""}</div>`
     });
   }
 
@@ -1361,14 +1391,15 @@ export class SW25ActorSheet extends ActorSheet {
     const weapon = this.actor.items.get(row?.dataset.itemId);
     if (!weapon) return;
     if (isGunWeapon(weapon)) {
-      ui.notifications.info(`${weapon.name} damage is rolled through its bullet spell.`);
+      ui.notifications.info(format("SW25.Notifications.GunDamageViaBulletSpell", { name: weapon.name }, `${weapon.name} damage is rolled through its bullet spell.`));
       return;
     }
 
     const attackingClass = resolveAttackingClass(this.actor, weapon);
     if (!attackingClass) {
-      const requirement = isGunWeapon(weapon) ? "an Artificer class" : "a selected warrior-type Attacking Class";
-      ui.notifications.warn(`${weapon.name} requires ${requirement}.`);
+      ui.notifications.warn(isGunWeapon(weapon)
+        ? format("SW25.Notifications.WeaponRequiresArtificer", { weapon: weapon.name }, `${weapon.name} requires an Artificer class.`)
+        : format("SW25.Notifications.WeaponRequiresWarrior", { weapon: weapon.name }, `${weapon.name} requires a selected warrior-type Attacking Class.`));
       return;
     }
     await rollWeaponDamage({ actor: this.actor, weapon, attackingClass });
@@ -1376,28 +1407,28 @@ export class SW25ActorSheet extends ActorSheet {
 
   async _openFeatDialog() {
     const content = `<form>
-      <div class="form-group"><label>Title</label><input name="name"></div>
-      <div class="form-group"><label>Prerequisite</label><input name="prerequisite" placeholder="None"></div>
-      <div class="form-group"><label>Use</label><input name="use" placeholder="Shield"></div>
-      <div class="form-group"><label>Summary</label><textarea name="summary"></textarea></div>
+      <div class="form-group"><label>${localize("SW25.Common.Name", "Title")}</label><input name="name"></div>
+      <div class="form-group"><label>${localize("SW25.Feats.Prerequisite", "Prerequisite")}</label><input name="prerequisite" placeholder="${localize("SW25.Common.None", "None")}"></div>
+      <div class="form-group"><label>${localize("SW25.Feats.Use", "Use")}</label><input name="use" placeholder=""></div>
+      <div class="form-group"><label>${localize("SW25.Feats.Summary", "Summary")}</label><textarea name="summary"></textarea></div>
       <hr>
-      <div class="form-group"><label>Import URL</label><input name="url" placeholder="http://sw25.wikidot.com/feat:dodge"></div>
+      <div class="form-group"><label>${localize("SW25.Common.ImportURL", "Import URL")}</label><input name="url" placeholder="http://sw25.wikidot.com/feat:dodge"></div>
     </form>`;
 
     new Dialog({
-      title: "Add Combat Feat",
+      title: localize("SW25.Dialogs.AddCombatFeat", "Add Combat Feat"),
       content,
       buttons: {
         manual: {
-          label: "Add Manually",
+          label: localize("SW25.Common.AddManually", "Add Manually"),
           callback: async html => {
             const summary = String(html.find('[name="summary"]').val() || "");
             await this.actor.createEmbeddedDocuments("Item", [{
-              name: String(html.find('[name="name"]').val() || "New Feat"),
+              name: String(html.find('[name="name"]').val() || localize("SW25.Dialogs.NewFeat", "New Feat")),
               type: "feat",
               system: {
                 category: "combat",
-                prerequisite: String(html.find('[name="prerequisite"]').val() || "None"),
+                prerequisite: String(html.find('[name="prerequisite"]').val() || localize("SW25.Common.None", "None")),
                 use: String(html.find('[name="use"]').val() || ""),
                 summary,
                 description: summary
@@ -1406,7 +1437,7 @@ export class SW25ActorSheet extends ActorSheet {
           }
         },
         import: {
-          label: "Import Link",
+          label: localize("SW25.Common.ImportLink", "Import Link"),
           callback: async html => {
             const url = String(html.find('[name="url"]').val() || "").trim();
             if (url) await game.sw25.importer.importUrl(url, this.actor);
@@ -1418,41 +1449,41 @@ export class SW25ActorSheet extends ActorSheet {
   }
 
   async _openRaceImportDialog() {
-    const content = `<form><div class="form-group"><label>Race URL</label><input name="url" placeholder="http://sw25.wikidot.com/race:tabbit"></div></form>`;
-    new Dialog({title:"Import Race",content,buttons:{import:{label:"Import",callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url) await game.sw25.importer.importUrl(url,this.actor);}}},default:"import"}).render(true);
+    const content = `<form><div class="form-group"><label>${localize("SW25.Dialogs.RaceURL", "Race URL")}</label><input name="url" placeholder="http://sw25.wikidot.com/race:tabbit"></div></form>`;
+    new Dialog({title:localize("SW25.Dialogs.ImportRace", "Import Race"),content,buttons:{import:{label:localize("SW25.Common.Import", "Import"),callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url) await game.sw25.importer.importUrl(url,this.actor);}}},default:"import"}).render(true);
   }
 
   async _openArmourDialog() {
     const content = `<form>
-      <div class="form-group"><label>Armour</label><input name="name"></div>
-      <div class="form-group"><label>Minimum Strength</label><input type="number" name="minStrength" value="0"></div>
-      <div class="form-group"><label>Evasion</label><input type="number" name="evasion" value="0"></div>
-      <div class="form-group"><label>Defense</label><input type="number" name="defence" value="0"></div>
-      <div class="form-group"><label>Magical Defense</label><input type="number" name="magicalDefence" value="0"></div>
-      <div class="form-group"><label>Notes</label><textarea name="description"></textarea></div>
-      <hr><div class="form-group"><label>Import URL</label><input name="url" placeholder="http://sw25.wikidot.com/items:metal-armor"></div>
+      <div class="form-group"><label>${localize("SW25.Dialogs.Armour", "Armour")}</label><input name="name"></div>
+      <div class="form-group"><label>${localize("SW25.Defense.MinStrength", "Minimum Strength")}</label><input type="number" name="minStrength" value="0"></div>
+      <div class="form-group"><label>${localize("SW25.Defense.Evasion", "Evasion")}</label><input type="number" name="evasion" value="0"></div>
+      <div class="form-group"><label>${localize("SW25.Defense.Defense", "Defense")}</label><input type="number" name="defence" value="0"></div>
+      <div class="form-group"><label>${localize("SW25.Defense.MagicalDefense", "Magical Defense")}</label><input type="number" name="magicalDefence" value="0"></div>
+      <div class="form-group"><label>${localize("SW25.Common.Notes", "Notes")}</label><textarea name="description"></textarea></div>
+      <hr><div class="form-group"><label>${localize("SW25.Common.ImportURL", "Import URL")}</label><input name="url" placeholder="http://sw25.wikidot.com/items:metal-armor"></div>
     </form>`;
-    new Dialog({title:"Add Armour",content,buttons:{manual:{label:"Add Manually",callback:async h=>this.actor.createEmbeddedDocuments("Item",[{name:String(h.find('[name=name]').val()||'New Armour'),type:"armour",system:{minStrength:Number(h.find('[name=minStrength]').val()||0),evasion:Number(h.find('[name=evasion]').val()||0),defence:Number(h.find('[name=defence]').val()||0),magicalDefence:Number(h.find('[name=magicalDefence]').val()||0),description:String(h.find('[name=description]').val()||'')}}])},import:{label:"Import Link",callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url) await game.sw25.importer.importUrl(url,this.actor);}}}}).render(true);
+    new Dialog({title:localize("SW25.Dialogs.AddArmour", "Add Armour"),content,buttons:{manual:{label:localize("SW25.Common.AddManually", "Add Manually"),callback:async h=>this.actor.createEmbeddedDocuments("Item",[{name:String(h.find('[name=name]').val()||localize("SW25.Dialogs.NewArmour", "New Armour")),type:"armour",system:{minStrength:Number(h.find('[name=minStrength]').val()||0),evasion:Number(h.find('[name=evasion]').val()||0),defence:Number(h.find('[name=defence]').val()||0),magicalDefence:Number(h.find('[name=magicalDefence]').val()||0),description:String(h.find('[name=description]').val()||'')}}])},import:{label:localize("SW25.Common.ImportLink", "Import Link"),callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url) await game.sw25.importer.importUrl(url,this.actor);}}}}).render(true);
   }
 
   async _openWeaponDialog() {
     const content = `<form>
-      <div class="form-group"><label>Name</label><input name="name"></div>
-      <div class="form-group"><label>Stance</label><select name="usage"><option>1H</option><option>2H</option></select></div>
-      <div class="form-group"><label>Gun</label><input type="checkbox" name="isGun"></div>
-      <div class="form-group"><label>Minimum Strength</label><input type="number" name="minStrength" value="0"></div>
-      <div class="form-group"><label>Accuracy</label><input type="number" name="accuracy" value="0"></div>
-      <div class="form-group"><label>Power</label><input type="number" name="power" value="0" min="0"></div>
-      <div class="form-group"><label>Critical</label><input type="number" name="critical" value="10"></div>
-      <div class="form-group"><label>Additional Damage</label><input type="number" name="additionalDamage" value="0"></div>
-      <hr><div class="form-group"><label>Import URL</label><input name="url" placeholder="http://sw25.wikidot.com/items:swords"></div>
+      <div class="form-group"><label>${localize("SW25.Common.Name", "Name")}</label><input name="name"></div>
+      <div class="form-group"><label>${localize("SW25.Weapons.Stance", "Stance")}</label><select name="usage"><option>1H</option><option>2H</option></select></div>
+      <div class="form-group"><label>${localize("SW25.Dialogs.Gun", "Gun")}</label><input type="checkbox" name="isGun"></div>
+      <div class="form-group"><label>${localize("SW25.Defense.MinStrength", "Minimum Strength")}</label><input type="number" name="minStrength" value="0"></div>
+      <div class="form-group"><label>${localize("SW25.Weapons.Accuracy", "Accuracy")}</label><input type="number" name="accuracy" value="0"></div>
+      <div class="form-group"><label>${localize("SW25.Weapons.Power", "Power")}</label><input type="number" name="power" value="0" min="0"></div>
+      <div class="form-group"><label>${localize("SW25.Weapons.CritShort", "Critical")}</label><input type="number" name="critical" value="10"></div>
+      <div class="form-group"><label>${localize("SW25.Weapons.AddDamage", "Additional Damage")}</label><input type="number" name="additionalDamage" value="0"></div>
+      <hr><div class="form-group"><label>${localize("SW25.Common.ImportURL", "Import URL")}</label><input name="url" placeholder="http://sw25.wikidot.com/items:swords"></div>
     </form>`;
-    new Dialog({title:"Add Weapon",content,buttons:{manual:{label:"Add Manually",callback:async h=>{const gun=h.find('[name=isGun]').is(':checked'); return this.actor.createEmbeddedDocuments("Item",[{name:String(h.find('[name=name]').val()||'New Weapon'),type:"weapon",system:{usage:String(h.find('[name=usage]').val()||'1H'),minStrength:Number(h.find('[name=minStrength]').val()||0),accuracy:Number(h.find('[name=accuracy]').val()||0),power:Number(h.find('[name=power]').val()||0),critical:Number(h.find('[name=critical]').val()||10),additionalDamage:Number(h.find('[name=additionalDamage]').val()||0),category:gun?'Gun':'',artificerPowered:gun}}]);}},import:{label:"Import Link",callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url) await game.sw25.importer.importUrl(url,this.actor);}}}}).render(true);
+    new Dialog({title:localize("SW25.Dialogs.AddWeapon", "Add Weapon"),content,buttons:{manual:{label:localize("SW25.Common.AddManually", "Add Manually"),callback:async h=>{const gun=h.find('[name=isGun]').is(':checked'); return this.actor.createEmbeddedDocuments("Item",[{name:String(h.find('[name=name]').val()||localize("SW25.Dialogs.NewWeapon", "New Weapon")),type:"weapon",system:{usage:String(h.find('[name=usage]').val()||'1H'),minStrength:Number(h.find('[name=minStrength]').val()||0),accuracy:Number(h.find('[name=accuracy]').val()||0),power:Number(h.find('[name=power]').val()||0),critical:Number(h.find('[name=critical]').val()||10),additionalDamage:Number(h.find('[name=additionalDamage]').val()||0),category:gun?'Gun':'',artificerPowered:gun}}]);}},import:{label:localize("SW25.Common.ImportLink", "Import Link"),callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(url) await game.sw25.importer.importUrl(url,this.actor);}}}}).render(true);
   }
 
   async _openAdditionalDialog() {
-    const content = `<form><div class="form-group"><label>Type</label><select name="type"><option value="ability">Ability</option><option value="spell">Spell</option><option value="feat">Feat</option></select></div><div class="form-group"><label>Title</label><input name="name"></div><div class="form-group"><label>Description</label><textarea name="description"></textarea></div><hr><div class="form-group"><label>Import URL</label><input name="url" placeholder="http://sw25.wikidot.com/"></div></form>`;
-    new Dialog({title:"Add Ability, Spell, or Feat",content,buttons:{manual:{label:"Add Manually",callback:async h=>{const type=String(h.find('[name=type]').val()); const system={description:String(h.find('[name=description]').val()||'')}; if(type==='ability') system.source='class'; await this.actor.createEmbeddedDocuments('Item',[{name:String(h.find('[name=name]').val()||'New Entry'),type,system}]);}},import:{label:"Import Link",callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(!url) return; try { await game.sw25.importer.importUrl(url,this.actor); } catch (error) { console.error(error); ui.notifications.warn("This page type is not supported by the importer yet."); }}}}}).render(true);
+    const content = `<form><div class="form-group"><label>${localize("SW25.Common.Type", "Type")}</label><select name="type"><option value="ability">${localize("SW25.ItemTypes.ability", "Ability")}</option><option value="spell">${localize("SW25.ItemTypes.spell", "Spell")}</option><option value="feat">${localize("SW25.ItemTypes.feat", "Feat")}</option></select></div><div class="form-group"><label>${localize("SW25.Common.Name", "Title")}</label><input name="name"></div><div class="form-group"><label>${localize("SW25.Common.Description", "Description")}</label><textarea name="description"></textarea></div><hr><div class="form-group"><label>${localize("SW25.Common.ImportURL", "Import URL")}</label><input name="url" placeholder="http://sw25.wikidot.com/"></div></form>`;
+    new Dialog({title:localize("SW25.Dialogs.AddAdditional", "Add Ability, Spell, or Feat"),content,buttons:{manual:{label:localize("SW25.Common.AddManually", "Add Manually"),callback:async h=>{const type=String(h.find('[name=type]').val()); const system={description:String(h.find('[name=description]').val()||'')}; if(type==='ability') system.source='class'; await this.actor.createEmbeddedDocuments('Item',[{name:String(h.find('[name=name]').val()||localize("SW25.Dialogs.NewEntry", "New Entry")),type,system}]);}},import:{label:localize("SW25.Common.ImportLink", "Import Link"),callback:async h=>{const url=String(h.find('[name=url]').val()||'').trim(); if(!url) return; try { await game.sw25.importer.importUrl(url,this.actor); } catch (error) { console.error(error); ui.notifications.warn(localize("SW25.Notifications.ImportPageUnsupported", "This page type is not supported by the importer yet.")); }}}}}).render(true);
   }
 
   async _onDropItem(event, data) {
@@ -1464,12 +1495,12 @@ export class SW25ActorSheet extends ActorSheet {
     let move = false;
     if (source.parent?.documentName === "Actor") {
       const choice = await new Promise(resolve => new Dialog({
-        title:`Trade ${source.name}`,
-        content:`<p>Transfer <strong>${foundry.utils.escapeHTML(source.name)}</strong> from <strong>${foundry.utils.escapeHTML(source.parent.name)}</strong> to <strong>${foundry.utils.escapeHTML(this.actor.name)}</strong>?</p>`,
+        title:format("SW25.Dialogs.TradeTitle", { name: source.name }, `Trade ${source.name}`),
+        content:`<p>${format("SW25.Dialogs.TradePrompt", { item: `<strong>${foundry.utils.escapeHTML(source.name)}</strong>`, from: `<strong>${foundry.utils.escapeHTML(source.parent.name)}</strong>`, to: `<strong>${foundry.utils.escapeHTML(this.actor.name)}</strong>` }, `Transfer <strong>${foundry.utils.escapeHTML(source.name)}</strong> from <strong>${foundry.utils.escapeHTML(source.parent.name)}</strong> to <strong>${foundry.utils.escapeHTML(this.actor.name)}</strong>?`)}</p>`,
         buttons:{
-          move:{ icon:'<i class="fas fa-right-left"></i>', label:"Move", callback:()=>resolve("move") },
-          copy:{ icon:'<i class="fas fa-copy"></i>', label:"Copy", callback:()=>resolve("copy") },
-          cancel:{ label:"Cancel", callback:()=>resolve(null) }
+          move:{ icon:'<i class="fas fa-right-left"></i>', label:localize("SW25.Common.Move", "Move"), callback:()=>resolve("move") },
+          copy:{ icon:'<i class="fas fa-copy"></i>', label:localize("SW25.Common.Copy", "Copy"), callback:()=>resolve("copy") },
+          cancel:{ label:localize("SW25.Common.Cancel", "Cancel"), callback:()=>resolve(null) }
         },
         default:"move",
         close:()=>resolve(null)
@@ -1477,7 +1508,7 @@ export class SW25ActorSheet extends ActorSheet {
       if (!choice) return null;
       move = choice === "move";
       if (move && !source.isOwner) {
-        ui.notifications.warn(`You cannot remove ${source.name} from ${source.parent.name}; it will be copied instead.`);
+        ui.notifications.warn(format("SW25.Notifications.TradeCannotRemove", { item: source.name, from: source.parent.name }, `You cannot remove ${source.name} from ${source.parent.name}; it will be copied instead.`));
         move = false;
       }
     }
@@ -1486,7 +1517,7 @@ export class SW25ActorSheet extends ActorSheet {
     delete itemData._id;
     const [created] = await this.actor.createEmbeddedDocuments("Item", [itemData]);
     if (move) await source.delete();
-    ui.notifications.info(`${source.name} was ${move ? "moved" : "copied"} to ${this.actor.name}.`);
+    ui.notifications.info(format(move ? "SW25.Notifications.TradeMoved" : "SW25.Notifications.TradeCopied", { item: source.name, to: this.actor.name }, `${source.name} was ${move ? "moved" : "copied"} to ${this.actor.name}.`));
     return created;
   }
 

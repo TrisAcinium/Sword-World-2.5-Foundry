@@ -1,11 +1,15 @@
+import { format, localize } from "../i18n.mjs";
+
 const SOCKET = "system.sword-world-25";
 
 const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
 
 export function damageApplicationButton(total, damageType = "physical", includeHalf = true) {
   const type = damageType === "magical" ? "magical" : "physical";
-  const label = type === "magical" ? "Magical" : "Physical";
-  return `<div class="sw25-damage-actions"><button type="button" class="sw25-apply-damage" data-sw25-chat-action="apply-damage" data-damage="${Number(total) || 0}" data-damage-type="${type}" data-damage-factor="1"><i class="fas fa-heart-broken"></i> Apply ${label} Damage</button>${includeHalf ? `<button type="button" class="sw25-apply-damage" data-sw25-chat-action="apply-damage" data-damage="${Number(total) || 0}" data-damage-type="${type}" data-damage-factor="0.5"><i class="fas fa-divide"></i> Apply Half Damage</button>` : ""}</div>`;
+  const applyLabel = type === "magical"
+    ? localize("SW25.CombatCard.ApplyMagicalDamage", "Apply Magical Damage")
+    : localize("SW25.CombatCard.ApplyPhysicalDamage", "Apply Physical Damage");
+  return `<div class="sw25-damage-actions"><button type="button" class="sw25-apply-damage" data-sw25-chat-action="apply-damage" data-damage="${Number(total) || 0}" data-damage-type="${type}" data-damage-factor="1"><i class="fas fa-heart-broken"></i> ${applyLabel}</button>${includeHalf ? `<button type="button" class="sw25-apply-damage" data-sw25-chat-action="apply-damage" data-damage="${Number(total) || 0}" data-damage-type="${type}" data-damage-factor="0.5"><i class="fas fa-divide"></i> ${localize("SW25.CombatCard.ApplyHalfDamage", "Apply Half Damage")}</button>` : ""}</div>`;
 }
 
 function defenseFor(actor, damageType) {
@@ -25,7 +29,7 @@ async function applyDamage({ actor, total, damageType, factor = 1 }) {
   const applied = Math.max(0, raw - defense);
   if (actor.type === "monster") {
     const styles = foundry.utils.deepClone(Array.isArray(actor.system.combatStyles) ? actor.system.combatStyles : []);
-    if (!styles.length) throw new Error(`${actor.name} has no combat-statistics row to receive damage.`);
+    if (!styles.length) throw new Error(format("SW25.Notifications.MonsterNoCombatStyleDamage", { name: actor.name }, `${actor.name} has no combat-statistics row to receive damage.`));
     styles[0].hp ??= { value:0, max:0 };
     styles[0].hp.value = Math.max(0, Number(styles[0].hp.value ?? 0) - applied);
     await actor.update({ "system.combatStyles": styles });
@@ -34,15 +38,15 @@ async function applyDamage({ actor, total, damageType, factor = 1 }) {
     await actor.update({ "system.hp.value": current - applied });
   }
   await ChatMessage.create({
-    content: `<div class="sw25-chat-card"><h3>Damage Applied to ${escape(actor.name)}</h3><p><strong>Damage Applied:</strong> ${applied}</p></div>`
+    content: `<div class="sw25-chat-card"><h3>${format("SW25.CombatCard.DamageAppliedTitle", { name: escape(actor.name) }, `Damage Applied to ${escape(actor.name)}`)}</h3><p><strong>${localize("SW25.CombatCard.DamageAppliedLabel", "Damage Applied")}:</strong> ${applied}</p></div>`
   });
 }
 
 async function requestDamage(button) {
   const selected = [...(canvas?.tokens?.controlled || [])];
-  if (selected.length !== 1) return ui.notifications.warn("Select exactly one token before applying damage.");
+  if (selected.length !== 1) return ui.notifications.warn(localize("SW25.Notifications.SelectOneTokenDamage", "Select exactly one token before applying damage."));
   const actor = selected[0].actor;
-  if (!actor) return ui.notifications.warn("The selected token has no actor.");
+  if (!actor) return ui.notifications.warn(localize("SW25.Notifications.TokenHasNoActor", "The selected token has no actor."));
   const payload = {
     action:"apply-damage",
     actorUuid:actor.uuid,
@@ -51,9 +55,9 @@ async function requestDamage(button) {
     factor:Number(button.dataset.damageFactor) === 0.5 ? 0.5 : 1
   };
   if (actor.isOwner) return applyDamage({ actor, total:payload.total, damageType:payload.damageType, factor:payload.factor });
-  if (!game.users.activeGM) return ui.notifications.error("An active GM is required to apply damage to that target.");
+  if (!game.users.activeGM) return ui.notifications.error(localize("SW25.Notifications.ActiveGMRequiredDamage", "An active GM is required to apply damage to that target."));
   game.socket.emit(SOCKET, payload);
-  ui.notifications.info(`Damage sent to the GM for ${actor.name}.`);
+  ui.notifications.info(format("SW25.Notifications.DamageSentToGM", { name: actor.name }, `Damage sent to the GM for ${actor.name}.`));
 }
 
 export function initializeDamageApplication() {
@@ -66,8 +70,8 @@ export function initializeDamageApplication() {
   game.socket.on(SOCKET, async payload => {
     if (payload?.action !== "apply-damage" || !game.user.isGM) return;
     const actor = await fromUuid(payload.actorUuid);
-    if (!actor) return ui.notifications.warn("The damage target could not be found.");
+    if (!actor) return ui.notifications.warn(localize("SW25.Notifications.DamageTargetNotFound", "The damage target could not be found."));
     try { await applyDamage({ actor, total:payload.total, damageType:payload.damageType, factor:payload.factor }); }
-    catch (error) { ui.notifications.error(error.message || "Could not apply damage."); }
+    catch (error) { ui.notifications.error(error.message || localize("SW25.Notifications.CouldNotApplyDamage", "Could not apply damage.")); }
   });
 }

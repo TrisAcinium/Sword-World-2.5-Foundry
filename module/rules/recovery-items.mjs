@@ -1,5 +1,6 @@
 import { criticalFailureHTML, markCriticalFailure } from "./critical-failure.mjs";
 import { characterAbilityScore, characterHPMaximum } from "./resources.mjs";
+import { format, localize } from "../i18n.mjs";
 
 const FLAG_SCOPE = "sword-world-25";
 const escape = value => foundry.utils.escapeHTML(String(value ?? ""));
@@ -35,7 +36,7 @@ export function recoveryPowerTableHTML(item, actor) {
     const roll = index + 3;
     return `<span><strong>${roll}</strong><br>${Number(item.system.powerTable?.[String(roll)] ?? 0)}</span>`;
   }).join("");
-  return `<div class="sw25-recovery-power-table">${cells}</div><button type="button" data-sw25-chat-action="roll-recovery-item" data-actor-id="${escape(actor.id)}" data-item-id="${escape(item.id)}"><i class="fas fa-dice-d6"></i> Roll Recovery</button>`;
+  return `<div class="sw25-recovery-power-table">${cells}</div><button type="button" data-sw25-chat-action="roll-recovery-item" data-actor-id="${escape(actor.id)}" data-item-id="${escape(item.id)}"><i class="fas fa-dice-d6"></i> ${localize("SW25.CombatCard.RollRecovery", "Roll Recovery")}</button>`;
 }
 
 function resourceMaximum(actor, resource) {
@@ -59,7 +60,7 @@ function receivingActor() {
 
 async function applyRecovery(button) {
   const actor = receivingActor();
-  if (!actor) return ui.notifications.warn("Assign a character to your user, or select exactly one owned character token.");
+  if (!actor) return ui.notifications.warn(localize("SW25.Notifications.AssignOrSelectRecovery", "Assign a character to your user, or select exactly one owned character token."));
   const resource = button.dataset.resource === "mp" ? "mp" : "hp";
   const amount = Math.max(0, Number(button.dataset.amount ?? 0));
   const current = Number(actor.system[resource]?.value ?? 0);
@@ -69,20 +70,20 @@ async function applyRecovery(button) {
   await actor.update({ [`system.${resource}.value`]:next });
   await ChatMessage.create({
     speaker:ChatMessage.getSpeaker({ actor }),
-    content:`<div class="sw25-chat-card"><h3>${escape(actor.name)} Recovers</h3><p><strong>${recovered} ${resource.toUpperCase()}</strong> recovered. (${next}${maximum > 0 ? `/${maximum}` : ""})</p></div>`
+    content:`<div class="sw25-chat-card"><h3>${format("SW25.CombatCard.RecoversTitle", { name: escape(actor.name) }, `${escape(actor.name)} Recovers`)}</h3><p>${format("SW25.CombatCard.RecoveredDetail", { amount: recovered, resource: resource.toUpperCase() }, `<strong>${recovered} ${resource.toUpperCase()}</strong> recovered.`)} (${next}${maximum > 0 ? `/${maximum}` : ""})</p></div>`
   });
 }
 
 async function rollRecoveryItem(button) {
   const actor = game.actors.get(button.dataset.actorId);
   const item = actor?.items.get(button.dataset.itemId);
-  if (!actor || !item?.system?.hasPowerTable) return ui.notifications.warn("The recovery item could not be found.");
+  if (!actor || !item?.system?.hasPowerTable) return ui.notifications.warn(localize("SW25.Notifications.RecoveryItemNotFound", "The recovery item could not be found."));
   const roll = await new Roll("2d6").evaluate();
   const criticalFailure = await markCriticalFailure(actor, roll);
   if (criticalFailure) {
     await roll.toMessage({
       speaker:ChatMessage.getSpeaker({ actor }),
-      flavor:`<div class="sw25-chat-card"><h3>${escape(item.name)} Recovery</h3>${criticalFailureHTML()}<p>No HP or MP is recovered.</p></div>`
+      flavor:`<div class="sw25-chat-card"><h3>${format("SW25.CombatCard.RecoveryTitle", { name: escape(item.name) }, `${escape(item.name)} Recovery`)}</h3>${criticalFailureHTML()}<p>${localize("SW25.CombatCard.NoRecovery", "No HP or MP is recovered.")}</p></div>`
     });
     return;
   }
@@ -90,7 +91,7 @@ async function rollRecoveryItem(button) {
   const resource = recoveryResource(item);
   await roll.toMessage({
     speaker:ChatMessage.getSpeaker({ actor }),
-    flavor:`<div class="sw25-chat-card sw25-recovery-result"><h3>${escape(item.name)}</h3><p><strong>Power roll:</strong> ${Number(roll.total)} → ${resolved.tableResult}</p>${resolved.additional ? `<p><strong>Additional recovery:</strong> +${resolved.additional}</p>` : ""}<p class="sw25-weapon-total"><strong>Total: ${resolved.total} ${resource.toUpperCase()}</strong></p><button type="button" data-sw25-chat-action="apply-recovery" data-resource="${resource}" data-amount="${resolved.total}"><i class="fas fa-plus"></i> Add ${resolved.total} ${resource.toUpperCase()}</button></div>`
+    flavor:`<div class="sw25-chat-card sw25-recovery-result"><h3>${escape(item.name)}</h3><p><strong>${localize("SW25.CombatCard.PowerRoll", "Power roll")}:</strong> ${Number(roll.total)} → ${resolved.tableResult}</p>${resolved.additional ? `<p><strong>${localize("SW25.CombatCard.AdditionalRecovery", "Additional recovery")}:</strong> +${resolved.additional}</p>` : ""}<p class="sw25-weapon-total"><strong>${format("SW25.CombatCard.TotalValue", { total: `${resolved.total} ${resource.toUpperCase()}` }, `Total: ${resolved.total} ${resource.toUpperCase()}`)}</strong></p><button type="button" data-sw25-chat-action="apply-recovery" data-resource="${resource}" data-amount="${resolved.total}"><i class="fas fa-plus"></i> ${format("SW25.CombatCard.AddResourceButton", { amount: resolved.total, resource: resource.toUpperCase() }, `Add ${resolved.total} ${resource.toUpperCase()}`)}</button></div>`
   });
 }
 
